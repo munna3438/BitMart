@@ -1,40 +1,5 @@
 <x-layouts.app>
 
-    @php
-        $trending = [
-            (object)['slug' => 'premium-cotton-t-shirt', 'name' => 'Premium Cotton T-Shirt', 'price' => 890, 'original' => 1200, 'rating' => 4.6, 'reviews' => 312, 'icon' => 'shirt', 'image' => 'assets/images/61a794e1aa1f4-square.jpg.jpeg', 'tint' => 'primary', 'label' => 'Bestseller'],
-            (object)['slug' => 'mens-casual-shirt', 'name' => 'Men\'s Casual Shirt', 'price' => 1290, 'original' => null, 'rating' => 4.4, 'reviews' => 188, 'icon' => 'shirt', 'image' => 'assets/images/638894573d172-square.jpg.jpeg', 'tint' => 'info', 'label' => 'Popular'],
-            (object)['slug' => 'womens-kurti', 'name' => 'Women\'s Kurti', 'price' => 1490, 'original' => 1900, 'rating' => 4.7, 'reviews' => 264, 'icon' => 'gem', 'image' => 'assets/images/woman-product-1.jpeg', 'tint' => 'secondary', 'label' => null],
-            (object)['slug' => 'casual-sneakers', 'name' => 'Casual Sneakers', 'price' => 2350, 'original' => 2800, 'rating' => 4.5, 'reviews' => 421, 'icon' => 'footprints', 'image' => 'assets/images/6388715fe282b-square.jpg.jpeg', 'tint' => 'info', 'label' => null],
-            (object)['slug' => 'panjabi', 'name' => 'Panjabi', 'price' => 1850, 'original' => null, 'rating' => 4.8, 'reviews' => 156, 'icon' => 'shirt', 'image' => 'assets/images/6388945749713-square.jpg.jpeg', 'tint' => 'secondary', 'label' => 'Popular'],
-            (object)['slug' => 'classic-oxford-shoe', 'name' => 'Classic Oxford Shoe', 'price' => 3150, 'original' => 3600, 'rating' => 4.4, 'reviews' => 98, 'icon' => 'footprints', 'image' => 'assets/images/64afac039e789-square.jpg.jpeg', 'tint' => 'neutral', 'label' => null],
-        ];
-
-        $forYou = [
-            (object)['slug' => 'premium-cotton-t-shirt', 'name' => 'Premium Cotton T-Shirt', 'price' => 890, 'original' => null, 'rating' => 4.6, 'reviews' => 312, 'icon' => 'shirt', 'image' => 'assets/images/61a794e1aa1f4-square.jpg.jpeg', 'tint' => 'primary', 'reason' => 'Picked for you'],
-            (object)['slug' => 'womens-kurti', 'name' => 'Women\'s Kurti', 'price' => 1490, 'original' => null, 'rating' => 4.7, 'reviews' => 264, 'icon' => 'gem', 'image' => 'assets/images/woman-product-1.jpeg', 'tint' => 'secondary', 'reason' => 'Because you viewed Kurtis'],
-            (object)['slug' => 'casual-sneakers', 'name' => 'Casual Sneakers', 'price' => 2350, 'original' => null, 'rating' => 4.5, 'reviews' => 421, 'icon' => 'footprints', 'image' => 'assets/images/6388715fe282b-square.jpg.jpeg', 'tint' => 'info', 'reason' => 'Popular with shoppers'],
-            (object)['slug' => 'mens-casual-shirt', 'name' => 'Men\'s Casual Shirt', 'price' => 1290, 'original' => null, 'rating' => 4.4, 'reviews' => 188, 'icon' => 'shirt', 'image' => 'assets/images/638894573d172-square.jpg.jpeg', 'tint' => 'info', 'reason' => 'Picked for you'],
-            (object)['slug' => 'canvas-backpack', 'name' => 'Canvas Backpack', 'price' => 1650, 'original' => 1900, 'rating' => 4.3, 'reviews' => 97, 'icon' => 'bag', 'image' => 'assets/images/660ab04660919-square.jpg.jpeg', 'tint' => 'primary', 'reason' => 'Popular with shoppers'],
-        ];
-
-        $newArrivals = [
-            (object)['slug' => 'mens-casual-shirt', 'name' => 'Men\'s Casual Shirt', 'price' => 1290, 'original' => null, 'rating' => 4.4, 'reviews' => 188, 'icon' => 'shirt', 'image' => 'assets/images/638894573d172-square.jpg.jpeg', 'tint' => 'info', 'label' => 'New'],
-            (object)['slug' => 'womens-kurti', 'name' => 'Women\'s Kurti', 'price' => 1490, 'original' => null, 'rating' => 4.7, 'reviews' => 264, 'icon' => 'gem', 'image' => 'assets/images/woman-product-1.jpeg', 'tint' => 'secondary', 'label' => 'New'],
-            (object)['slug' => 'casual-sneakers', 'name' => 'Casual Sneakers', 'price' => 2350, 'original' => null, 'rating' => 4.5, 'reviews' => 421, 'icon' => 'footprints', 'image' => 'assets/images/6388715fe282b-square.jpg.jpeg', 'tint' => 'info', 'label' => null],
-            (object)['slug' => 'panjabi', 'name' => 'Panjabi', 'price' => 1850, 'original' => null, 'rating' => 4.8, 'reviews' => 156, 'icon' => 'shirt', 'image' => 'assets/images/6388945749713-square.jpg.jpeg', 'tint' => 'secondary', 'label' => 'New'],
-            (object)['slug' => 'sports-watch', 'name' => 'Sports Watch', 'price' => 2950, 'original' => 3400, 'rating' => 4.2, 'reviews' => 74, 'icon' => 'watch', 'image' => 'assets/images/67975cd673356-square.jpg.jpeg', 'tint' => 'neutral', 'label' => null],
-        ];
-
-        $bd = [
-            (object)['slug' => 'panjabi', 'name' => 'Panjabi', 'price' => 1850, 'original' => 2100, 'rating' => 4.8, 'reviews' => 156, 'icon' => 'shirt', 'image' => 'assets/images/6388945749713-square.jpg.jpeg', 'tint' => 'secondary', 'label' => null],
-            (object)['slug' => 'womens-kurti', 'name' => 'Women\'s Kurti', 'price' => 1490, 'original' => null, 'rating' => 4.7, 'reviews' => 264, 'icon' => 'gem', 'image' => 'assets/images/woman-product-1.jpeg', 'tint' => 'primary', 'label' => 'Eid favourite'],
-            (object)['slug' => 'premium-cotton-t-shirt', 'name' => 'Premium Cotton T-Shirt', 'price' => 890, 'original' => 1100, 'rating' => 4.6, 'reviews' => 312, 'icon' => 'shirt', 'image' => 'assets/images/61a794e1aa1f4-square.jpg.jpeg', 'tint' => 'info', 'label' => null],
-            (object)['slug' => 'casual-sneakers', 'name' => 'Casual Sneakers', 'price' => 2350, 'original' => 2700, 'rating' => 4.5, 'reviews' => 421, 'icon' => 'footprints', 'image' => 'assets/images/6388715fe282b-square.jpg.jpeg', 'tint' => 'info', 'label' => 'Popular'],
-            (object)['slug' => 'mens-casual-shirt', 'name' => 'Men\'s Casual Shirt', 'price' => 1290, 'original' => null, 'rating' => 4.4, 'reviews' => 188, 'icon' => 'shirt', 'image' => 'assets/images/638894573d172-square.jpg.jpeg', 'tint' => 'primary', 'label' => null],
-        ];
-    @endphp
-
     {{-- 3. Hero --}}
     <section class="relative overflow-hidden border-b border-neutral-200">
         {{-- soft background wash --}}

@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Support\Catalog;
+use App\Support\DemoStorefront;
 use Illuminate\View\View;
 
 class OrderController extends Controller
@@ -10,13 +10,13 @@ class OrderController extends Controller
     public function success(): View
     {
         return view('order.success', [
-            'order' => Catalog::order(),
+            'order' => DemoStorefront::order(),
         ]);
     }
 
     public function failed(): View
     {
-        $order = Catalog::order();
+        $order = DemoStorefront::order();
         $order['number'] = 'BM-2026-018430';
         $order['paymentStatus'] = 'Failed';
 

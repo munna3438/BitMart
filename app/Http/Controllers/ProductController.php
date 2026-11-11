@@ -2,23 +2,36 @@
 
 namespace App\Http\Controllers;
 
-use App\Support\Catalog;
+use App\Models\Product;
+use App\Support\ProductPresenter;
 use Illuminate\View\View;
 
 class ProductController extends Controller
 {
     public function show(string $slug): View
     {
-        $product = Catalog::find($slug);
+        $product = Product::active()
+            ->with(['category', 'brand', 'variants', 'images'])
+            ->where('slug', $slug)
+            ->firstOrFail();
 
-        abort_if($product === null, 404);
+        $related = Product::active()
+            ->with('images')
+            ->where('category_id', $product->category_id)
+            ->whereKeyNot($product->id)
+            ->orderByDesc('rating_avg')
+            ->take(5)
+            ->get();
+
+        $detail = ProductPresenter::detail($product);
+        $discount = $detail['originalPrice']
+            ? round((1 - $detail['price'] / $detail['originalPrice']) * 100)
+            : null;
 
         return view('product', [
-            'product' => $product,
-            'related' => Catalog::related($slug),
-            'discount' => $product['originalPrice']
-                ? round((1 - $product['price'] / $product['originalPrice']) * 100)
-                : null,
+            'product' => $detail,
+            'related' => ProductPresenter::relatedCards($related),
+            'discount' => $discount,
         ]);
     }
 }

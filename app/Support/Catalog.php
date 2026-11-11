@@ -3,11 +3,11 @@
 namespace App\Support;
 
 /**
- * Demo catalog used by the design mockup pages.
+ * Seed/demo catalog content.
  *
- * This is intentionally static: the visual direction stage has no database yet,
- * so every page reads the same realistic Bangladeshi product data from here.
- * Replace with Eloquent models when the implementation phase starts.
+ * Used by database seeders and, temporarily, by ProductPresenter for demo
+ * reviews/rating breakdowns until the reviews domain lands in Phase 8.
+ * Storefront product data now comes from Eloquent models.
  */
 class Catalog
 {
@@ -377,109 +377,5 @@ class Catalog
         }
 
         return null;
-    }
-
-    /**
-     * @return array<int, array<string, mixed>>
-     */
-    public static function related(string $slug, int $limit = 5): array
-    {
-        $related = array_values(array_filter(
-            self::products(),
-            fn (array $product): bool => $product['slug'] !== $slug,
-        ));
-
-        return array_slice($related, 0, $limit);
-    }
-
-    /**
-     * Demo cart lines. Each line references a catalog product by slug.
-     *
-     * @return array<int, array<string, mixed>>
-     */
-    public static function cart(): array
-    {
-        $lines = [
-            ['slug' => 'premium-cotton-t-shirt', 'quantity' => 2, 'size' => 'M', 'color' => 'Navy'],
-            ['slug' => 'womens-kurti', 'quantity' => 1, 'size' => 'L', 'color' => 'Maroon'],
-            ['slug' => 'casual-sneakers', 'quantity' => 1, 'size' => '42', 'color' => 'White'],
-        ];
-
-        return array_map(function (array $line): array {
-            $product = self::find($line['slug']);
-
-            return [
-                'slug' => $line['slug'],
-                'name' => $product['name'],
-                'price' => $product['price'],
-                'originalPrice' => $product['originalPrice'],
-                'icon' => $product['icon'],
-                'image' => $product['image'] ?? null,
-                'tint' => $product['tint'],
-                'quantity' => $line['quantity'],
-                'size' => $line['size'],
-                'color' => $line['color'],
-                'lineTotal' => $product['price'] * $line['quantity'],
-            ];
-        }, $lines);
-    }
-
-    /**
-     * @return array<string, int>
-     */
-    public static function summary(array $lines): array
-    {
-        $subtotal = array_sum(array_column($lines, 'lineTotal'));
-        $delivery = $subtotal >= 2000 ? 0 : 60;
-
-        return [
-            'subtotal' => $subtotal,
-            'delivery' => $delivery,
-            'discount' => 0,
-            'total' => $subtotal + $delivery,
-        ];
-    }
-
-    /**
-     * @return array<int, string>
-     */
-    public static function districts(): array
-    {
-        return [
-            'Dhaka', 'Chattogram', 'Khulna', 'Rajshahi', 'Sylhet', 'Barishal', 'Rangpur', 'Mymensingh', 'Cumilla', 'Narayanganj',
-        ];
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    public static function order(): array
-    {
-        $lines = self::cart();
-        $summary = self::summary($lines);
-
-        return [
-            'number' => 'BM-2026-018427',
-            'placedAt' => '21 October 2026, 10:42 AM',
-            'eta' => '24–26 October 2026',
-            'paymentMethod' => 'bKash',
-            'paymentStatus' => 'Paid',
-            'address' => [
-                'name' => 'Arif Hossain',
-                'phone' => '01712 345 678',
-                'line' => 'House 42, Road 7, Dhanmondi',
-                'area' => 'Dhanmondi, Dhaka 1209',
-            ],
-            'lines' => $lines,
-            'summary' => $summary,
-            'status' => 'Packed',
-            'timeline' => [
-                ['label' => 'Order placed', 'at' => '21 Oct, 10:42 AM', 'done' => true],
-                ['label' => 'Payment received', 'at' => '21 Oct, 10:43 AM', 'done' => true],
-                ['label' => 'Packed for delivery', 'at' => '21 Oct, 2:10 PM', 'done' => true],
-                ['label' => 'Shipped', 'at' => 'Expected 23 Oct', 'done' => false],
-                ['label' => 'Delivered', 'at' => 'Expected 24–26 Oct', 'done' => false],
-            ],
-        ];
     }
 }

@@ -2,20 +2,29 @@
 
 namespace App\Http\Controllers;
 
-use App\Support\Catalog;
+use App\Models\Product;
+use App\Support\DemoStorefront;
+use App\Support\ProductPresenter;
 use Illuminate\View\View;
 
 class CartController extends Controller
 {
     public function index(): View
     {
-        $lines = Catalog::cart();
+        $lines = DemoStorefront::cart();
+
+        $suggestions = Product::active()
+            ->with('images')
+            ->where('slug', '!=', 'premium-cotton-t-shirt')
+            ->orderByDesc('rating_avg')
+            ->take(5)
+            ->get();
 
         return view('cart', [
             'lines' => $lines,
-            'summary' => Catalog::summary($lines),
-            'suggestions' => Catalog::related('premium-cotton-t-shirt', 5),
-            'freeDeliveryThreshold' => 2000,
+            'summary' => DemoStorefront::summary($lines),
+            'suggestions' => ProductPresenter::relatedCards($suggestions),
+            'freeDeliveryThreshold' => (int) config('bitmart.free_delivery_threshold', 2000),
         ]);
     }
 }

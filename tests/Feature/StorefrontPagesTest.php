@@ -1,20 +1,25 @@
 <?php
 
-use App\Support\Catalog;
+use App\Models\Product;
+
+beforeEach(function () {
+    $this->seed();
+});
 
 test('the homepage renders', function () {
     $this->get('/')
         ->assertOk()
-        ->assertSee('BitMart', escape: false);
+        ->assertSee('BitMart', escape: false)
+        ->assertSee('Premium Cotton T-Shirt');
 });
 
 test('a product page renders with its details', function () {
-    $product = Catalog::find('premium-cotton-t-shirt');
+    $product = Product::where('slug', 'premium-cotton-t-shirt')->firstOrFail();
 
-    $this->get(route('products.show', 'premium-cotton-t-shirt'))
+    $this->get(route('products.show', $product->slug))
         ->assertOk()
-        ->assertSee($product['name'])
-        ->assertSee('৳'.number_format($product['price']))
+        ->assertSee($product->name)
+        ->assertSee('৳'.number_format($product->price))
         ->assertSee('Add to Cart', escape: false)
         ->assertSee('Ratings &amp; reviews', escape: false);
 });
