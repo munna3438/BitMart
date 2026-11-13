@@ -47,7 +47,7 @@
         <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-8">
 
             {{-- Form --}}
-            <form data-checkout-form data-subtotal="{{ $summary['subtotal'] }}" data-free-over="2000" class="space-y-5" novalidate>
+            <form data-checkout-form data-subtotal="{{ $summary['subtotal'] }}" data-free-over="{{ $freeDeliveryThreshold }}" class="space-y-5" novalidate>
 
                 {{-- Contact --}}
                 <section class="rounded-xl border border-neutral-200 bg-white p-5 shadow-xs sm:p-6">
@@ -57,8 +57,8 @@
                     </div>
 
                     <div class="grid gap-4 sm:grid-cols-2">
-                        <x-form-field label="Email address" name="email" type="email" placeholder="you@example.com" autocomplete="email" required />
-                        <x-form-field label="Phone number" name="phone" type="tel" placeholder="01XXX-XXXXXX" autocomplete="tel" required hint="We call if the delivery needs confirmation." />
+                        <x-form-field label="Email address" name="email" type="email" :value="old('email', auth()->user()?->email)" placeholder="you@example.com" autocomplete="email" required />
+                        <x-form-field label="Phone number" name="phone" type="tel" :value="old('phone', auth()->user()?->phone)" placeholder="01XXX-XXXXXX" autocomplete="tel" required hint="We call if the delivery needs confirmation." />
                     </div>
 
                     <label class="mt-4 flex cursor-pointer items-center gap-2.5 text-sm text-neutral-600">
@@ -75,7 +75,7 @@
                     </div>
 
                     <div class="grid gap-4 sm:grid-cols-2">
-                        <x-form-field label="Full name" name="name" placeholder="Arif Hossain" autocomplete="name" required />
+                        <x-form-field label="Full name" name="name" :value="old('name', auth()->user()?->name)" placeholder="Arif Hossain" autocomplete="name" required />
                         <x-form-field label="Phone number" name="address_phone" type="tel" placeholder="01XXX-XXXXXX" autocomplete="tel" required />
                         <x-form-field label="Address line" name="address" placeholder="House 42, Road 7, Dhanmondi" autocomplete="street-address" required span="sm:col-span-2" />
                         <x-form-field label="Area / Thana" name="area" placeholder="Dhanmondi" autocomplete="address-level3" required />
@@ -97,39 +97,44 @@
                     </div>
 
                     <div class="space-y-2.5">
-                        @foreach([
-                            ['standard', 'Standard delivery', '1–3 days in Dhaka, 2–5 days elsewhere', '60', 'truck', true, true],
-                            ['express', 'Express delivery', 'Next day in Dhaka, 2 days elsewhere', '120', 'zap', false, false],
-                            ['pickup', 'Pickup from BitMart point', 'Ready to collect within 1 day', '0', 'package', false, false],
-                        ] as [$value, $title, $sub, $charge, $icon, $checked, $freeEligible])
+                        @foreach ($deliveryMethods as $method)
+                            @php
+                                $icons = ['standard' => 'truck', 'express' => 'zap', 'pickup' => 'package'];
+                                $subtitles = [
+                                    'standard' => '1–3 days in Dhaka, 2–5 days elsewhere',
+                                    'express' => 'Next day in Dhaka, 2 days elsewhere',
+                                    'pickup' => 'Ready to collect within 1 day',
+                                ];
+                                $charge = $method['charge'];
+                            @endphp
                             <label class="flex cursor-pointer items-start gap-3 rounded-lg border border-neutral-200 bg-white p-4 transition hover:border-neutral-300 has-[:checked]:border-primary-600 has-[:checked]:bg-primary-50/50 has-[:checked]:ring-1 has-[:checked]:ring-primary-600/20">
                                 <input
                                     type="radio"
                                     name="delivery_method"
-                                    value="{{ $value }}"
+                                    value="{{ $method['value'] }}"
                                     data-delivery-option
-                                    data-charge="{{ $charge }}"
-                                    @if ($freeEligible) data-free-over="2000" @endif
-                                    @checked($checked)
+                                    data-charge="{{ $method['charge'] }}"
+                                    @if ($method['freeOver'] !== null) data-free-over="{{ $method['freeOver'] }}" @endif
+                                    @checked($loop->first)
                                     class="mt-0.5 size-4 shrink-0 accent-primary-700"
                                 >
                                 <span class="flex min-w-0 flex-1 items-start gap-3">
-                                    <x-icon :name="$icon" class="mt-0.5 size-4.5 shrink-0 text-primary-700" />
+                                    <x-icon :name="$icons[$method['value']] ?? 'truck'" class="mt-0.5 size-4.5 shrink-0 text-primary-700" />
                                     <span class="min-w-0 flex-1">
                                         <span class="flex items-center justify-between gap-3">
-                                            <span class="text-sm font-semibold text-neutral-900">{{ $title }}</span>
+                                            <span class="text-sm font-semibold text-neutral-900">{{ $method['label'] }}</span>
                                             <span class="shrink-0 text-sm font-bold tabular-nums text-neutral-900" data-delivery-charge-label>
-                                                {{ $charge === '0' ? 'Free' : '৳' . $charge }}
+                                                {{ $charge === 0 ? 'Free' : '৳'.$charge }}
                                             </span>
                                         </span>
-                                        <span class="mt-1 block text-xs text-neutral-500">{{ $sub }}</span>
+                                        <span class="mt-1 block text-xs text-neutral-500">{{ $subtitles[$method['value']] ?? '' }}</span>
                                     </span>
                                 </span>
                             </label>
                         @endforeach
                     </div>
 
-                    <p class="mt-3 text-xs text-neutral-500">Free standard delivery on orders over ৳2,000.</p>
+                    <p class="mt-3 text-xs text-neutral-500">Free standard delivery on orders over ৳{{ number_format($freeDeliveryThreshold) }}.</p>
                 </section>
 
                 {{-- Payment --}}
@@ -155,81 +160,27 @@
                             </span>
                         </label>
 
-                        {{-- bKash --}}
-                        <div class="rounded-lg border border-neutral-200 bg-white p-4 transition has-[:checked]:border-primary-600 has-[:checked]:bg-primary-50/50 has-[:checked]:ring-1 has-[:checked]:ring-primary-600/20">
-                            <label class="flex cursor-pointer items-start gap-3">
-                                <input type="radio" name="payment_method" value="bkash" data-payment-option class="mt-0.5 size-4 shrink-0 accent-primary-700">
+                        {{-- Online payment --}}
+                        <div class="rounded-lg border border-neutral-200 bg-neutral-50 p-4 opacity-70">
+                            <label class="flex items-start gap-3">
+                                <input type="radio" name="payment_method" value="online" disabled class="mt-0.5 size-4 shrink-0 accent-primary-700">
                                 <span class="flex min-w-0 flex-1 items-start gap-3">
-                                    <x-icon name="smartphone" class="mt-0.5 size-4.5 shrink-0 text-primary-700" />
+                                    <x-icon name="card" class="mt-0.5 size-4.5 shrink-0 text-neutral-500" />
                                     <span class="min-w-0 flex-1">
                                         <span class="flex items-center justify-between gap-3">
-                                            <span class="text-sm font-semibold text-neutral-900">bKash</span>
-                                            <span class="shrink-0 text-sm font-bold tabular-nums text-success-700">৳0 fee</span>
+                                            <span class="text-sm font-semibold text-neutral-700">bKash, Nagad or card</span>
+                                            <span class="shrink-0 rounded-full bg-neutral-200 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-neutral-600">Coming soon</span>
                                         </span>
-                                        <span class="mt-1 block text-xs text-neutral-500">Pay with your bKash wallet or card.</span>
+                                        <span class="mt-1 block text-xs text-neutral-500">Online payment through SSLCommerz will be available soon.</span>
                                     </span>
                                 </span>
                             </label>
-
-                            <div data-payment-panel="bkash" class="mt-4 hidden border-t border-neutral-200 pt-4">
-                                <div class="grid gap-4 sm:grid-cols-2">
-                                    <x-form-field label="bKash number" name="bkash_number" type="tel" placeholder="01XXXXXXXXX" span="sm:col-span-2" />
-                                </div>
-                            </div>
-                        </div>
-
-                        {{-- Nagad --}}
-                        <div class="rounded-lg border border-neutral-200 bg-white p-4 transition has-[:checked]:border-primary-600 has-[:checked]:bg-primary-50/50 has-[:checked]:ring-1 has-[:checked]:ring-primary-600/20">
-                            <label class="flex cursor-pointer items-start gap-3">
-                                <input type="radio" name="payment_method" value="nagad" data-payment-option class="mt-0.5 size-4 shrink-0 accent-primary-700">
-                                <span class="flex min-w-0 flex-1 items-start gap-3">
-                                    <x-icon name="smartphone" class="mt-0.5 size-4.5 shrink-0 text-primary-700" />
-                                    <span class="min-w-0 flex-1">
-                                        <span class="flex items-center justify-between gap-3">
-                                            <span class="text-sm font-semibold text-neutral-900">Nagad</span>
-                                            <span class="shrink-0 text-sm font-bold tabular-nums text-success-700">৳0 fee</span>
-                                        </span>
-                                        <span class="mt-1 block text-xs text-neutral-500">Pay with your Nagad wallet.</span>
-                                    </span>
-                                </span>
-                            </label>
-
-                            <div data-payment-panel="nagad" class="mt-4 hidden border-t border-neutral-200 pt-4">
-                                <div class="grid gap-4 sm:grid-cols-2">
-                                    <x-form-field label="Nagad number" name="nagad_number" type="tel" placeholder="01XXXXXXXXX" span="sm:col-span-2" />
-                                </div>
-                            </div>
-                        </div>
-
-                        {{-- Card --}}
-                        <div class="rounded-lg border border-neutral-200 bg-white p-4 transition has-[:checked]:border-primary-600 has-[:checked]:bg-primary-50/50 has-[:checked]:ring-1 has-[:checked]:ring-primary-600/20">
-                            <label class="flex cursor-pointer items-start gap-3">
-                                <input type="radio" name="payment_method" value="card" data-payment-option class="mt-0.5 size-4 shrink-0 accent-primary-700">
-                                <span class="flex min-w-0 flex-1 items-start gap-3">
-                                    <x-icon name="card" class="mt-0.5 size-4.5 shrink-0 text-primary-700" />
-                                    <span class="min-w-0 flex-1">
-                                        <span class="flex items-center justify-between gap-3">
-                                            <span class="text-sm font-semibold text-neutral-900">Card (Visa / Mastercard)</span>
-                                            <span class="shrink-0 text-sm font-bold tabular-nums text-success-700">৳0 fee</span>
-                                        </span>
-                                        <span class="mt-1 block text-xs text-neutral-500">Pay with your debit or credit card.</span>
-                                    </span>
-                                </span>
-                            </label>
-
-                            <div data-payment-panel="card" class="mt-4 hidden border-t border-neutral-200 pt-4">
-                                <div class="grid gap-4 sm:grid-cols-2">
-                                    <x-form-field label="Card number" name="card_number" placeholder="0000 0000 0000 0000" inputmode="numeric" span="sm:col-span-2" />
-                                    <x-form-field label="Expiry (MM/YY)" name="card_expiry" placeholder="12/28" />
-                                    <x-form-field label="CVV" name="card_cvv" placeholder="123" inputmode="numeric" />
-                                </div>
-                            </div>
                         </div>
                     </div>
 
                     <p class="mt-3 flex items-start gap-2 text-xs text-neutral-500">
                         <x-icon name="lock" class="mt-0.5 size-3.5 shrink-0 text-primary-700" />
-                        Payment details are encrypted and never stored on BitMart servers.
+                        Cash on delivery is available across Bangladesh.
                     </p>
                 </section>
 
@@ -271,9 +222,6 @@
                         </button>
                         <a href="{{ route('cart.index') }}" class="inline-flex h-10 w-full items-center justify-center text-sm font-semibold text-primary-700 transition hover:text-primary-800">
                             Back to cart
-                        </a>
-                        <a href="{{ route('order.failed') }}" class="block pt-1 text-center text-[11px] text-neutral-400 transition hover:text-neutral-600">
-                            Preview failed payment state
                         </a>
                     </x-slot:actions>
 

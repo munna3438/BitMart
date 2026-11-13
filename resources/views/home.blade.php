@@ -19,7 +19,7 @@
                     Find what you need faster, discover products you'll love, and get help whenever you need it.
                 </p>
                 <div class="mt-8 flex flex-col gap-3 sm:flex-row">
-                    <a href="#" class="inline-flex h-12 items-center justify-center gap-2 rounded-lg bg-primary-700 px-7 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-800 active:scale-[0.99]">
+                    <a href="{{ route('products.index') }}" class="inline-flex h-12 items-center justify-center gap-2 rounded-lg bg-primary-700 px-7 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-800 active:scale-[0.99]">
                         Start Shopping
                         <i class="fa-solid fa-arrow-right"></i>
                     </a>
@@ -46,26 +46,30 @@
                         <img class="" src="{{ asset('assets/images/banner-2.jpeg') }}" alt="">
                     </div>
 
-                    <div class="space-y-2">
-                        <p class="text-sm font-semibold leading-snug text-neutral-900">Men's T-Shirt · Premium cotton blend</p>
-                        <div class="flex items-center gap-1.5 text-xs text-neutral-500">
-                            <x-icon name="star" filled class="size-3.5 text-warning-500" />
-                            <span class="font-semibold text-neutral-700">4.7</span>
-                            <span>(264 reviews)</span>
+                    @if ($heroProduct)
+                        <div class="space-y-2">
+                            <p class="text-sm font-semibold leading-snug text-neutral-900">{{ $heroProduct->name }}</p>
+                            <div class="flex items-center gap-1.5 text-xs text-neutral-500">
+                                <x-icon name="star" filled class="size-3.5 text-warning-500" />
+                                <span class="font-semibold text-neutral-700">{{ number_format($heroProduct->rating, 1) }}</span>
+                                <span>({{ number_format($heroProduct->reviews) }} reviews)</span>
+                            </div>
+                            <div class="flex items-baseline gap-2">
+                                <span class="text-2xl font-bold tracking-tight text-neutral-900">৳{{ number_format($heroProduct->price) }}</span>
+                                @if ($heroProduct->original)
+                                    <span class="text-sm text-neutral-400 line-through">৳{{ number_format($heroProduct->original) }}</span>
+                                @endif
+                            </div>
+                            <div class="flex gap-2 pt-1">
+                                <button type="button" data-add-to-cart data-product="{{ $heroProduct->slug }}" class="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary-700 text-sm font-semibold text-white transition hover:bg-primary-800">
+                                    <x-icon name="cart" class="size-4" />Add to Cart
+                                </button>
+                                <a href="{{ route('products.show', $heroProduct->slug) }}" class="inline-flex h-11 items-center justify-center rounded-lg border border-neutral-300 px-4 text-sm font-semibold text-neutral-700 transition hover:bg-neutral-50">
+                                    View
+                                </a>
+                            </div>
                         </div>
-                        <div class="flex items-baseline gap-2">
-                            <span class="text-2xl font-bold tracking-tight text-neutral-900">৳1,490</span>
-                            <span class="text-sm text-neutral-400 line-through">৳1,900</span>
-                        </div>
-                        <div class="flex gap-2 pt-1">
-                            <button type="button" data-add-to-cart class="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary-700 text-sm font-semibold text-white transition hover:bg-primary-800">
-                                <x-icon name="cart" class="size-4" />Add to Cart
-                            </button>
-                            <a href="#" class="inline-flex h-11 items-center justify-center rounded-lg border border-neutral-300 px-4 text-sm font-semibold text-neutral-700 transition hover:bg-neutral-50">
-                                View
-                            </a>
-                        </div>
-                    </div>
+                    @endif
                 </div>
 
                 {{-- floating trust chips --}}
@@ -129,26 +133,22 @@
 
             <div class="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
                 @php
-                    $cats = [
-                        ['Men\'s Fashion', 'shirt', 'primary'],
-                        ['Women\'s Fashion', 'gem', 'secondary'],
-                        ['Kids', 'baby', 'info'],
-                        ['Electronics', 'smartphone', 'neutral'],
-                        ['Beauty & Care', 'leaf', 'primary'],
-                        ['Home & Living', 'lamp', 'secondary'],
-                        ['Footwear', 'footprints', 'info'],
-                        ['Accessories', 'watch', 'neutral'],
-                    ];
-                    $catTints = ['primary' => 'bg-primary-50 text-primary-700', 'secondary' => 'bg-secondary-100 text-secondary-700', 'info' => 'bg-info-50 text-info-700', 'neutral' => 'bg-neutral-100 text-neutral-700'];
+                    $catTints = ['bg-primary-50 text-primary-700', 'bg-secondary-100 text-secondary-700', 'bg-info-50 text-info-700', 'bg-neutral-100 text-neutral-700'];
                 @endphp
-                @foreach($cats as [$cat, $icon, $tint])
-                    <a href="#" class="group flex flex-col items-center gap-3 rounded-xl border border-neutral-200 bg-white p-4 text-center transition hover:-translate-y-0.5 hover:border-primary-300 hover:shadow-sm">
-                        <span class="flex size-14 items-center justify-center rounded-full transition group-hover:scale-105 {{ $catTints[$tint] }}">
-                            <x-icon :name="$icon" class="size-7" />
+                @foreach ($layoutCategories as $category)
+                    <a href="{{ route('categories.show', $category) }}" class="group flex flex-col items-center gap-3 rounded-xl border border-neutral-200 bg-white p-4 text-center transition hover:-translate-y-0.5 hover:border-primary-300 hover:shadow-sm">
+                        <span class="flex size-14 items-center justify-center rounded-full transition group-hover:scale-105 {{ $catTints[$loop->index % count($catTints)] }}">
+                            <x-icon :name="$category->icon ?? 'grid'" class="size-7" />
                         </span>
-                        <span class="text-sm font-semibold leading-tight text-neutral-800 group-hover:text-primary-700">{{ $cat }}</span>
+                        <span class="text-sm font-semibold leading-tight text-neutral-800 group-hover:text-primary-700">{{ $category->name }}</span>
                     </a>
                 @endforeach
+            </div>
+            <div class="mt-6 text-center">
+                <a href="{{ route('categories.index') }}" class="inline-flex items-center gap-1 text-sm font-semibold text-primary-700 transition hover:text-primary-800">
+                    Browse all categories
+                    <x-icon name="arrow-right" class="size-4" />
+                </a>
             </div>
         </div>
     </section>
@@ -160,7 +160,7 @@
                 <h2 class="text-2xl font-extrabold tracking-tight text-neutral-900 sm:text-3xl">Trending Now</h2>
                 <p class="mt-1.5 text-sm text-neutral-500">Most loved products this week</p>
             </div>
-            <a href="#" class="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-primary-700 transition hover:text-primary-800">
+            <a href="{{ route('products.index', ['sort' => 'rating']) }}" class="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-primary-700 transition hover:text-primary-800">
                 View all
                 <x-icon name="arrow-right" class="size-4" />
             </a>
@@ -183,7 +183,7 @@
 
             <div data-content class="hidden grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
                 @foreach($trending as $p)
-                    <x-product-card :href="route('products.show', $p->slug)" :name="$p->name" :price="$p->price" :original-price="$p->original" :rating="$p->rating" :reviews="$p->reviews" :icon="$p->icon" :image="$p->image ?? null" :tint="$p->tint" :label="$p->label" />
+                    <x-product-card :href="route('products.show', $p->slug)" :name="$p->name" :slug="$p->slug" :price="$p->price" :original-price="$p->original" :rating="$p->rating" :reviews="$p->reviews" :icon="$p->icon" :image="$p->image ?? null" :tint="$p->tint" :label="$p->label" :available="$p->available" />
                 @endforeach
             </div>
         </div>
@@ -200,7 +200,7 @@
                     <h2 class="text-2xl font-extrabold tracking-tight text-neutral-900 sm:text-3xl">Picked for you</h2>
                     <p class="mt-1.5 text-sm text-neutral-500">Recommendations based on your shopping activity. New here? See popular picks instead.</p>
                 </div>
-                <a href="#" class="hidden shrink-0 items-center gap-1 text-sm font-semibold text-primary-700 transition hover:text-primary-800 sm:inline-flex">
+                <a href="{{ route('products.index', ['sort' => 'popular']) }}" class="hidden shrink-0 items-center gap-1 text-sm font-semibold text-primary-700 transition hover:text-primary-800 sm:inline-flex">
                     Explore For You
                     <x-icon name="arrow-right" class="size-4" />
                 </a>
@@ -208,7 +208,7 @@
 
             <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
                 @foreach($forYou as $p)
-                    <x-product-card :href="route('products.show', $p->slug)" :name="$p->name" :price="$p->price" :original-price="$p->original" :rating="$p->rating" :reviews="$p->reviews" :icon="$p->icon" :image="$p->image ?? null" :tint="$p->tint" :label="$p->reason" />
+                    <x-product-card :href="route('products.show', $p->slug)" :name="$p->name" :slug="$p->slug" :price="$p->price" :original-price="$p->original" :rating="$p->rating" :reviews="$p->reviews" :icon="$p->icon" :image="$p->image ?? null" :tint="$p->tint" :label="$p->reason" :available="$p->available" />
                 @endforeach
             </div>
         </div>
@@ -276,7 +276,7 @@
 
             <div data-content class="hidden grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
                 @foreach($newArrivals as $p)
-                    <x-product-card :href="route('products.show', $p->slug)" :name="$p->name" :price="$p->price" :original-price="$p->original" :rating="$p->rating" :reviews="$p->reviews" :icon="$p->icon" :image="$p->image ?? null" :tint="$p->tint" :label="$p->label" />
+                    <x-product-card :href="route('products.show', $p->slug)" :name="$p->name" :slug="$p->slug" :price="$p->price" :original-price="$p->original" :rating="$p->rating" :reviews="$p->reviews" :icon="$p->icon" :image="$p->image ?? null" :tint="$p->tint" :label="$p->label" :available="$p->available" />
                 @endforeach
             </div>
         </div>
@@ -290,7 +290,7 @@
                     <h2 class="text-2xl font-extrabold tracking-tight text-neutral-900 sm:text-3xl">Popular in Bangladesh</h2>
                     <p class="mt-1.5 text-sm text-neutral-500">Trending with local shoppers right now</p>
                 </div>
-                <a href="#" class="hidden shrink-0 items-center gap-1 text-sm font-semibold text-primary-700 transition hover:text-primary-800 sm:inline-flex">
+                <a href="{{ route('products.index') }}" class="hidden shrink-0 items-center gap-1 text-sm font-semibold text-primary-700 transition hover:text-primary-800 sm:inline-flex">
                     View all
                     <x-icon name="arrow-right" class="size-4" />
                 </a>
@@ -298,13 +298,13 @@
 
             <div class="mb-8 flex flex-wrap gap-2">
                 @foreach(['Eid collection', 'Panjabi', 'Kurti', 'Sneakers', 'Gift for him', 'Gift for her'] as $c)
-                    <a href="#" class="rounded-full border border-neutral-200 bg-white px-4 py-2 text-sm font-medium text-neutral-600 transition hover:border-primary-400 hover:text-primary-700">{{ $c }}</a>
+                    <a href="{{ route('products.index', ['q' => $c]) }}" class="rounded-full border border-neutral-200 bg-white px-4 py-2 text-sm font-medium text-neutral-600 transition hover:border-primary-400 hover:text-primary-700">{{ $c }}</a>
                 @endforeach
             </div>
 
             <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
                 @foreach($bd as $p)
-                    <x-product-card :href="route('products.show', $p->slug)" :name="$p->name" :price="$p->price" :original-price="$p->original" :rating="$p->rating" :reviews="$p->reviews" :icon="$p->icon" :image="$p->image ?? null" :tint="$p->tint" :label="$p->label" />
+                    <x-product-card :href="route('products.show', $p->slug)" :name="$p->name" :slug="$p->slug" :price="$p->price" :original-price="$p->original" :rating="$p->rating" :reviews="$p->reviews" :icon="$p->icon" :image="$p->image ?? null" :tint="$p->tint" :label="$p->label" :available="$p->available" />
                 @endforeach
                 <div class="flex flex-col justify-center rounded-xl border border-dashed border-neutral-300 bg-white/60 p-6 text-center">
                     <span class="mx-auto mb-3 flex size-12 items-center justify-center rounded-full bg-primary-100 text-primary-700">
@@ -312,7 +312,7 @@
                     </span>
                     <p class="text-sm font-semibold text-neutral-900">Extensive local catalog</p>
                     <p class="mt-1 text-xs text-neutral-500">Thousands of products across categories, priced in BDT.</p>
-                    <a href="#" class="mt-4 inline-flex items-center justify-center gap-1 text-sm font-semibold text-primary-700 transition hover:text-primary-800">
+                    <a href="{{ route('products.index') }}" class="mt-4 inline-flex items-center justify-center gap-1 text-sm font-semibold text-primary-700 transition hover:text-primary-800">
                         Browse catalog <x-icon name="arrow-right" class="size-4" />
                     </a>
                 </div>
@@ -354,9 +354,7 @@
                 <p class="mt-1 text-sm text-neutral-600">Ask BitMart AI about orders, delivery, returns or payments.</p>
             </div>
             <div class="flex flex-wrap justify-center gap-2.5">
-                @foreach(['bKash', 'Nagad', 'Card', 'Cash on Delivery'] as $method)
-                    <span class="rounded-md border border-neutral-200 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-600">{{ $method }}</span>
-                @endforeach
+                <span class="rounded-md border border-neutral-200 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-600">Cash on Delivery</span>
                 <button type="button" data-ai-trigger class="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-ai-600 px-5 text-sm font-semibold text-white transition hover:bg-ai-700">
                     <x-icon name="sparkles" class="size-4" />Get Help
                 </button>

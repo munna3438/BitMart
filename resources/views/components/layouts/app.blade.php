@@ -8,6 +8,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $title }}</title>
     <meta name="description" content="{{ $description }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -16,9 +17,16 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="min-h-screen bg-neutral-0 pb-16 text-neutral-800 lg:pb-0">
+<body
+    class="min-h-screen bg-neutral-0 pb-16 text-neutral-800 lg:pb-0"
+    data-cart-store="{{ route('cart.items.store') }}"
+    data-cart-item-template="{{ route('cart.items.update', ['cartItem' => '__ID__']) }}"
+    data-cart-coupon="{{ route('cart.coupon.store') }}"
+>
 
     @include('partials.header')
+
+    @include('partials.flash')
 
     <main>
         {{ $slot }}

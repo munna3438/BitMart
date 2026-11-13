@@ -9,6 +9,32 @@ const state = {
     aiReady: false,
 };
 
+const csrfToken = () => $('meta[name="csrf-token"]')?.content || '';
+
+async function api(url, { method = 'GET', body = null } = {}) {
+    const response = await fetch(url, {
+        method,
+        headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+            'X-CSRF-TOKEN': csrfToken(),
+            'X-Requested-With': 'XMLHttpRequest',
+        },
+        body: body === null ? null : JSON.stringify(body),
+    });
+
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+        const message = data.message
+            || Object.values(data.errors || {}).flat()[0]
+            || 'Something went wrong. Please try again.';
+        throw new Error(message);
+    }
+
+    return data;
+}
+
 /* ---------- Toasts ---------- */
 function toast(message, icon = 'check') {
     const root = $('#toast-root');
@@ -29,10 +55,26 @@ function toast(message, icon = 'check') {
 }
 
 /* ---------- Counts ---------- */
+function setCartCount(count) {
+    state.cart = Number(count) || 0;
+
+    const badge = $('[data-count="cart"]');
+    if (!badge) return;
+
+    badge.textContent = state.cart;
+    badge.hidden = state.cart < 1;
+    badge.classList.remove('animate-pop');
+    void badge.offsetWidth;
+    badge.classList.add('animate-pop');
+}
+
 function bumpCount(key) {
+    if (key === 'cart') return;
+
     const badge = $(`[data-count="${key}"]`);
     if (!badge) return;
-    const next = key === 'cart' ? ++state.cart : ++state.wishlist;
+
+    const next = ++state.wishlist;
     badge.textContent = next;
     badge.hidden = false;
     badge.classList.remove('animate-pop');
@@ -120,14 +162,39 @@ const bindWishlist = () => {
 };
 
 /* ---------- Cart ---------- */
+const cartStoreUrl = () => document.body.dataset.cartStore;
+const cartItemUrl = (id) => (document.body.dataset.cartItemTemplate || '').replace('__ID__', id);
+const cartCouponUrl = () => document.body.dataset.cartCoupon;
+
 const bindCart = () => {
     $$('[data-add-to-cart]').forEach((btn) => {
         if (btn.hasAttribute('data-pdp-add')) return;
-        btn.addEventListener('click', () => {
-            bumpCount('cart');
-            toast('Added to cart');
-            btn.classList.add('animate-pop');
-            setTimeout(() => btn.classList.remove('animate-pop'), 200);
+
+        btn.addEventListener('click', async () => {
+            const product = btn.dataset.product;
+            if (!product) return;
+
+            btn.disabled = true;
+
+            try {
+                const data = await api(cartStoreUrl(), {
+                    method: 'POST',
+                    body: { product, quantity: 1 },
+                });
+
+                setCartCount(data.count);
+                toast('Added to cart');
+                btn.classList.add('animate-pop');
+                setTimeout(() => btn.classList.remove('animate-pop'), 200);
+
+                if ($('[data-cart-items]')) {
+                    setTimeout(() => window.location.reload(), 400);
+                }
+            } catch (error) {
+                toast(error.message, 'info');
+            } finally {
+                btn.disabled = false;
+            }
         });
     });
 };
@@ -188,6 +255,15 @@ const bindQuickView = () => {
                 original.classList.remove('hidden');
             } else {
                 original.classList.add('hidden');
+            }
+
+            const addBtn = $('[data-add-to-cart]', sheet);
+            if (addBtn) {
+                if (trigger.dataset.product) {
+                    addBtn.dataset.product = trigger.dataset.product;
+                } else {
+                    delete addBtn.dataset.product;
+                }
             }
         }
 
@@ -450,147 +526,233 @@ const bindProductPage = () => {
     });
 
     const addBtn = $('[data-pdp-add]');
-    addBtn?.addEventListener('click', () => {
+
+    const addPdpItem = async () => {
+        const product = addBtn?.dataset.product;
+
+        if (!product) {
+            throw new Error('This product is not available right now.');
+        }
+
         const qty = parseInt($('[data-qty-input]')?.value || '1', 10);
         const size = $('[data-size-label]')?.textContent?.trim();
         const color = $('[data-color-label]')?.textContent?.trim();
-        bumpCount('cart');
+
+        const data = await api(cartStoreUrl(), {
+            method: 'POST',
+            body: { product, quantity: qty, size, color },
+        });
+
+        setCartCount(data.count);
         toast(`Added to cart${qty > 1 ? ` · ${qty} items` : ''}${size ? ` · ${size}` : ''}${color ? ` · ${color}` : ''}`);
+
+        return data;
+    };
+
+    addBtn?.addEventListener('click', async () => {
+        addBtn.disabled = true;
+
+        try {
+            await addPdpItem();
+        } catch (error) {
+            toast(error.message, 'info');
+        } finally {
+            addBtn.disabled = false;
+        }
     });
 
     $$('[data-pdp-buy]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-            bumpCount('cart');
+        btn.addEventListener('click', async (event) => {
+            event.preventDefault();
+            btn.setAttribute('aria-busy', 'true');
+
+            try {
+                await addPdpItem();
+                window.location.href = btn.getAttribute('href');
+            } catch (error) {
+                toast(error.message, 'info');
+                btn.removeAttribute('aria-busy');
+            }
         });
     });
 };
 
 /* ---------- Cart page ---------- */
-const FREE_DELIVERY_OVER = 2000;
-const DELIVERY_FEE = 60;
-const COUPONS = { EID2026: 0.1, BITMART10: 0.1 };
-
 const bindCartPage = () => {
     const items = $('[data-cart-items]');
     if (!items) return;
 
-    let discountRate = 0;
-
     const rows = () => $$('[data-cart-row]', items);
+    const couponInput = $('[data-coupon-input]');
+    const couponMessage = $('[data-coupon-message]');
 
-    const recalc = () => {
-        let subtotal = 0;
-        let count = 0;
+    const showCouponMessage = (message, success = false) => {
+        if (!couponMessage) return;
 
-        rows().forEach((row) => {
-            const price = parseFloat(row.dataset.price || '0');
-            const qtyField = $('[data-cart-qty]', row);
-            const qty = Math.min(10, Math.max(1, parseInt(qtyField?.value || '1', 10) || 1));
-            if (qtyField && qtyField.value !== String(qty)) qtyField.value = String(qty);
+        couponMessage.textContent = message;
+        couponMessage.classList.remove('hidden', 'text-success-700', 'text-error-700');
+        couponMessage.classList.add(success ? 'text-success-700' : 'text-error-700');
+    };
 
-            const lineTotal = price * qty;
-            subtotal += lineTotal;
-            count += qty;
-
-            const lineEl = $('[data-cart-line-total]', row);
-            if (lineEl) lineEl.textContent = taka(lineTotal);
-        });
-
-        const delivery = subtotal >= FREE_DELIVERY_OVER ? 0 : DELIVERY_FEE;
-        const discount = Math.round(subtotal * discountRate);
-        const total = subtotal - discount + delivery;
-
-        setSummary('subtotal', subtotal);
-        setDeliverySummary(delivery);
-        setSummary('total', total);
+    const updateSummary = (summary) => {
+        setSummary('subtotal', summary.subtotal);
+        setDeliverySummary(summary.delivery);
+        setSummary('total', summary.total);
 
         const discountEl = $('[data-summary="discount"]');
-        if (discountEl) discountEl.textContent = `−${taka(discount)}`;
+        if (discountEl) discountEl.textContent = `−${taka(summary.discount)}`;
 
         const discountRow = $('[data-summary-discount-row]');
-        if (discountRow) discountRow.hidden = discount <= 0;
+        if (discountRow) discountRow.hidden = summary.discount <= 0;
 
         const countEl = $('[data-cart-count]');
         if (countEl) {
-            countEl.textContent = `${count} item${count === 1 ? '' : 's'} · Prices include all taxes`;
+            countEl.textContent = `${summary.itemCount} item${summary.itemCount === 1 ? '' : 's'} · Prices include all taxes`;
         }
 
         const note = $('[data-delivery-note]');
         if (note) {
-            note.textContent = delivery === 0
+            note.textContent = summary.delivery === 0
                 ? 'Free delivery unlocked on this order.'
-                : `Add ${taka(FREE_DELIVERY_OVER - subtotal)} more for free delivery.`;
+                : `Add ${taka(summary.amountForFreeDelivery)} more for free delivery.`;
+        }
+
+        const form = $('[data-coupon-form]');
+        const applied = $('[data-coupon-applied]');
+        const codeEl = $('[data-coupon-code]');
+        const labelEl = $('[data-coupon-label]');
+
+        if (summary.coupon) {
+            form?.classList.add('hidden');
+            applied?.classList.remove('hidden');
+            if (codeEl) codeEl.textContent = summary.coupon;
+            if (labelEl) labelEl.textContent = `· ${summary.couponLabel}`;
+        } else {
+            form?.classList.remove('hidden');
+            applied?.classList.add('hidden');
         }
     };
 
-    items.addEventListener('click', (e) => {
-        const row = e.target.closest('[data-cart-row]');
+    const applyResponse = (data) => {
+        setCartCount(data.count);
+        updateSummary(data.summary);
+
+        rows().forEach((row) => {
+            const id = Number(row.dataset.cartItemId);
+            const line = data.items.find((item) => item.id === id);
+            if (!line) return;
+
+            const qtyField = $('[data-cart-qty]', row);
+            if (qtyField) qtyField.value = line.quantity;
+
+            const totalEl = $('[data-cart-line-total]', row);
+            if (totalEl) totalEl.textContent = taka(line.lineTotal);
+        });
+
+        if (data.items.length === 0) {
+            items.classList.add('hidden');
+            $('[data-cart-empty]')?.classList.remove('hidden');
+            $('[data-cart-summary]')?.classList.add('hidden');
+            $('[data-coupon-block]')?.classList.add('hidden');
+        }
+    };
+
+    const updateQuantity = async (row, quantity) => {
+        if (row.dataset.busy === 'true') return;
+
+        const field = $('[data-cart-qty]', row);
+        const previous = field?.value;
+
+        row.dataset.busy = 'true';
+
+        try {
+            const data = await api(cartItemUrl(row.dataset.cartItemId), {
+                method: 'PATCH',
+                body: { quantity },
+            });
+
+            applyResponse(data);
+        } catch (error) {
+            if (field && previous !== undefined) field.value = previous;
+            toast(error.message, 'info');
+        } finally {
+            row.dataset.busy = 'false';
+        }
+    };
+
+    items.addEventListener('click', (event) => {
+        const row = event.target.closest('[data-cart-row]');
         if (!row) return;
 
         const qtyField = $('[data-cart-qty]', row);
-        if (e.target.closest('[data-cart-minus]')) {
-            qtyField.value = Math.max(1, parseInt(qtyField.value, 10) - 1);
-            recalc();
-        } else if (e.target.closest('[data-cart-plus]')) {
-            qtyField.value = Math.min(10, parseInt(qtyField.value, 10) + 1);
-            recalc();
-        } else if (e.target.closest('[data-cart-remove]')) {
-            const name = $('a', row)?.textContent?.trim() || 'Item';
-            row.remove();
-            recalc();
-            toast(`${name} removed from cart`);
+        if (!qtyField) return;
 
-            const empty = $('[data-cart-empty]');
-            if (rows().length === 0) {
-                items.classList.add('hidden');
-                empty?.classList.remove('hidden');
-                $('[data-cart-summary]')?.classList.add('hidden');
-            }
+        if (event.target.closest('[data-cart-minus]')) {
+            const next = Math.max(1, parseInt(qtyField.value, 10) - 1);
+            qtyField.value = next;
+            updateQuantity(row, next);
+        } else if (event.target.closest('[data-cart-plus]')) {
+            const max = parseInt(qtyField.max, 10) || 10;
+            const next = Math.min(max, parseInt(qtyField.value, 10) + 1);
+            qtyField.value = next;
+            updateQuantity(row, next);
+        } else if (event.target.closest('[data-cart-remove]')) {
+            const name = $('a', row)?.textContent?.trim() || 'Item';
+
+            api(cartItemUrl(row.dataset.cartItemId), { method: 'DELETE' })
+                .then((data) => {
+                    row.remove();
+                    applyResponse(data);
+                    toast(`${name} removed from cart`);
+                })
+                .catch((error) => toast(error.message, 'info'));
         }
     });
 
-    items.addEventListener('change', (e) => {
-        if (e.target.matches('[data-cart-qty]')) recalc();
+    items.addEventListener('change', (event) => {
+        if (!event.target.matches('[data-cart-qty]')) return;
+
+        const row = event.target.closest('[data-cart-row]');
+        if (!row) return;
+
+        const max = parseInt(event.target.max, 10) || 10;
+        const quantity = Math.min(max, Math.max(1, parseInt(event.target.value, 10) || 1));
+        event.target.value = quantity;
+        updateQuantity(row, quantity);
     });
 
-    const couponInput = $('[data-coupon-input]');
-    const couponMessage = $('[data-coupon-message]');
-
-    const applyCoupon = () => {
-        const code = (couponInput?.value || '').trim().toUpperCase();
+    const applyCoupon = async () => {
+        const code = (couponInput?.value || '').trim();
 
         if (!code) {
-            discountRate = 0;
-            couponMessage && (couponMessage.textContent = 'Enter a promo code first.');
-            couponMessage?.classList.remove('hidden', 'text-success-700');
-            couponMessage?.classList.add('text-error-700');
-            recalc();
+            showCouponMessage('Enter a promo code first.');
             return;
         }
 
-        if (COUPONS[code]) {
-            discountRate = COUPONS[code];
-            couponMessage && (couponMessage.textContent = `${code} applied — ${Math.round(discountRate * 100)}% off your order.`);
-            couponMessage?.classList.remove('hidden', 'text-error-700');
-            couponMessage?.classList.add('text-success-700');
-            toast(`Promo code ${code} applied`);
-        } else {
-            discountRate = 0;
-            couponMessage && (couponMessage.textContent = 'That promo code is not valid.');
-            couponMessage?.classList.remove('hidden', 'text-success-700');
-            couponMessage?.classList.add('text-error-700');
-        }
+        try {
+            const data = await api(cartCouponUrl(), {
+                method: 'POST',
+                body: { code },
+            });
 
-        recalc();
+            applyResponse(data);
+            showCouponMessage(data.message || 'Promo code applied.', true);
+            toast(data.message || 'Promo code applied');
+            if (couponInput) couponInput.value = '';
+        } catch (error) {
+            showCouponMessage(error.message);
+        }
     };
 
     $('[data-coupon-apply]')?.addEventListener('click', applyCoupon);
-    couponInput?.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') {
-            e.preventDefault();
+
+    couponInput?.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+            event.preventDefault();
             applyCoupon();
         }
     });
+
     $$('[data-coupon-fill]').forEach((btn) => {
         btn.addEventListener('click', () => {
             if (couponInput) couponInput.value = btn.dataset.couponFill;
@@ -598,7 +760,16 @@ const bindCartPage = () => {
         });
     });
 
-    recalc();
+    $('[data-coupon-remove]')?.addEventListener('click', async () => {
+        try {
+            const data = await api(cartCouponUrl(), { method: 'DELETE' });
+            applyResponse(data);
+            showCouponMessage(data.message || 'Promo code removed.', true);
+            toast('Promo code removed');
+        } catch (error) {
+            showCouponMessage(error.message);
+        }
+    });
 };
 
 /* ---------- Checkout page ---------- */
@@ -607,7 +778,7 @@ const bindCheckout = () => {
     if (!form) return;
 
     const subtotal = parseFloat(form.dataset.subtotal || '0');
-    const freeOver = parseFloat(form.dataset.freeOver || String(FREE_DELIVERY_OVER));
+    const freeOver = parseFloat(form.dataset.freeOver || '2000');
 
     const deliveryOptions = $$('[data-delivery-option]');
 
@@ -729,10 +900,18 @@ const bindCheckout = () => {
     applyPayment();
 };
 
+/* ---------- Sort ---------- */
+const bindSort = () => {
+    $$('[data-sort-select]').forEach((select) => {
+        select.addEventListener('change', () => select.form?.submit());
+    });
+};
+
 /* ---------- Init ---------- */
 document.addEventListener('DOMContentLoaded', () => {
     window.__t0 = performance.now();
     bindSearch();
+    bindSort();
     bindMobileSearch();
     bindMenu();
     bindPromptButtons();

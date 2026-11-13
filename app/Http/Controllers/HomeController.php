@@ -12,6 +12,7 @@ class HomeController extends Controller
     {
         $trending = Product::active()
             ->with('images')
+            ->withAvailableStock()
             ->orderByDesc('rating_avg')
             ->take(6)
             ->get()
@@ -19,6 +20,7 @@ class HomeController extends Controller
 
         $forYou = Product::active()
             ->with('images')
+            ->withAvailableStock()
             ->orderByDesc('rating_count')
             ->take(5)
             ->get()
@@ -26,6 +28,7 @@ class HomeController extends Controller
 
         $newArrivals = Product::active()
             ->with('images')
+            ->withAvailableStock()
             ->orderByDesc('published_at')
             ->orderByDesc('id')
             ->take(5)
@@ -34,11 +37,18 @@ class HomeController extends Controller
 
         $bd = Product::active()
             ->with('images')
+            ->withAvailableStock()
             ->orderByDesc('rating_avg')
             ->take(5)
             ->get()
             ->map(fn (Product $product): object => ProductPresenter::card($product, $product->badge));
 
-        return view('home', compact('trending', 'forYou', 'newArrivals', 'bd'));
+        return view('home', [
+            'trending' => $trending,
+            'forYou' => $forYou,
+            'newArrivals' => $newArrivals,
+            'bd' => $bd,
+            'heroProduct' => $trending->first(),
+        ]);
     }
 }

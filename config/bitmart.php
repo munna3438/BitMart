@@ -24,7 +24,15 @@ return [
 
     'free_delivery_threshold' => 2000,
 
+    'cart' => [
+        'max_quantity_per_line' => 10,
+    ],
+
     'order_prefix' => 'BM',
+
+    'districts' => [
+        'Dhaka', 'Chattogram', 'Khulna', 'Rajshahi', 'Sylhet', 'Barishal', 'Rangpur', 'Mymensingh', 'Cumilla', 'Narayanganj',
+    ],
 
     'payments' => [
         'cod' => true,

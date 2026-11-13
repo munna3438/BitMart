@@ -3,6 +3,7 @@
     'name' => '',
     'options' => [],
     'placeholder' => 'Select an option',
+    'selected' => null,
     'required' => false,
     'hint' => null,
     'span' => null,
@@ -27,7 +28,7 @@
                 <option value="">{{ $placeholder }}</option>
             @endif
             @foreach ($options as $option)
-                <option value="{{ $option }}">{{ $option }}</option>
+                <option value="{{ $option }}" @selected(old($name, $selected) === $option)>{{ $option }}</option>
             @endforeach
         </select>
         <x-icon name="chevron-down" class="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-neutral-400" />
@@ -36,6 +37,10 @@
     @if ($hint)
         <p class="mt-1.5 text-xs text-neutral-500">{{ $hint }}</p>
     @endif
+
+    @error($name)
+        <p class="mt-1.5 text-xs font-medium text-error-700" role="alert">{{ $message }}</p>
+    @enderror
 
     <p data-error="{{ $name }}" class="mt-1.5 hidden text-xs font-medium text-error-700" role="alert"></p>
 </div>

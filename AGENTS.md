@@ -115,9 +115,9 @@ describing stale behavior.
 |---|---|---|
 | 0 | Foundations: config, enums, money helper | Complete (2026-11-09) |
 | 1 | Catalog domain: categories, brands, products, variants, images | Complete (2026-11-09) |
-| 2 | Browsing, categories, search, filters | Pending |
-| 3 | Cart persistence, coupons, server totals | Pending |
-| 4 | Auth + customer account (optional accounts) | Pending |
+| 2 | Browsing, categories, search, filters | Complete (2026-11-12) |
+| 3 | Cart persistence, coupons, server totals | Complete (2026-11-12) |
+| 4 | Auth + customer account (optional accounts) | Complete (2026-11-12) |
 | 5 | Checkout + order creation | Pending |
 | 6 | Payments: COD + SSLCommerz | Pending |
 | 7 | Inventory, fulfillment, order lifecycle | Pending |
@@ -132,36 +132,46 @@ describing stale behavior.
 | Area | Path |
 |---|---|
 | Routes | `routes/web.php` |
-| Controllers | `app/Http/Controllers/{Home,Product,Cart,Checkout,Order}Controller.php` |
-| Models | `app/Models/{User,Category,Brand,Product,ProductVariant,ProductImage}.php` |
+| Controllers | `app/Http/Controllers/{Home,Product,Category,Cart,CartItem,CartCoupon,Checkout,Order}Controller.php`; `app/Http/Controllers/Auth/*`; `app/Http/Controllers/Account/*` |
+| Models | `app/Models/{User,Category,Brand,Product,ProductVariant,ProductImage,Coupon,Cart,CartItem,CouponRedemption,Address}.php` |
 | Enums | `app/Enums/{OrderStatus,PaymentStatus,PaymentMethod,DeliveryMethod,CouponType}.php` |
+| Services | `app/Services/Catalog/ProductBrowser.php`; `app/Services/Cart/{CartService,CouponService}.php` |
+| Requests | `app/Http/Requests/{Catalog,Cart,Auth,Account}/*.php` |
+| Policies | `app/Policies/AddressPolicy.php` |
+| Middleware | `app/Http/Middleware/ShareLayoutData.php` |
 | Support | `app/Support/{Catalog,ProductPresenter,DemoStorefront,Money}.php` |
 | Config | `config/bitmart.php` |
-| Migrations | `database/migrations/*_create_{categories,brands,products,product_variants,product_images}_table.php` |
-| Seeders | `database/seeders/{DatabaseSeeder,CategorySeeder,BrandSeeder,ProductSeeder}.php` |
-| Factories | `database/factories/{Category,Brand,Product,ProductVariant,ProductImage}Factory.php` |
-| Views | `resources/views/{home,product,cart,checkout}.blade.php`, `resources/views/order/*.blade.php`, `resources/views/components/*` |
+| Migrations | `database/migrations/*_create_{categories,brands,products,product_variants,product_images,coupons,carts,cart_items,coupon_redemptions,addresses}_table.php`; `*_add_phone_to_users_table.php` |
+| Seeders | `database/seeders/{DatabaseSeeder,CategorySeeder,BrandSeeder,ProductSeeder,CouponSeeder}.php` |
+| Factories | `database/factories/{Category,Brand,Product,ProductVariant,ProductImage,Coupon,Cart,CartItem,Address,User}Factory.php` |
+| Views | `resources/views/{home,product,cart,checkout}.blade.php`, `resources/views/products/index.blade.php`, `resources/views/categories/index.blade.php`, `resources/views/auth/*`, `resources/views/account/*`, `resources/views/order/*.blade.php`, `resources/views/partials/*`, `resources/views/components/*` |
 | JS | `resources/js/app.js` |
-| Tests | `tests/Feature/{StorefrontPagesTest,CatalogDomainTest}.php`, `tests/Unit/MoneyTest.php` |
+| Tests | `tests/Feature/{StorefrontPagesTest,CatalogDomainTest,CatalogBrowsingTest,CartTest,AuthAccountTest}.php`, `tests/Unit/MoneyTest.php` |
 
-**Planned future paths** (create only when the phase starts): `app/Services`,
-`app/Http/Requests`, `app/Policies`, `app/Jobs`, `app/Mail`, `app/Notifications`,
-`app/Http/Middleware`, `routes/admin.php`.
+**Planned future paths** (create only when the phase starts): `app/Jobs`, `app/Mail`,
+`app/Notifications`, `routes/admin.php`.
 
 **Support class roles:**
 - `Catalog` — **seed/demo content source only** (products, demo reviews). Used by
   seeders and `ProductPresenter` for reviews until Phase 8.
 - `ProductPresenter` — maps Eloquent `Product` to the arrays/objects the existing
   Blade views expect. Change this before changing product view data contracts.
-- `DemoStorefront` — **temporary** cart/order demo data for the design pages.
-  Replaced by `CartService` (Phase 3) and `CheckoutService`/orders (Phase 5).
+- `DemoStorefront` — **temporary** order success/failed demo data only. Replaced
+  by persisted orders in Phase 5.
+- `CartService` — guest/user cart resolution, cart lines, server totals, stock
+  checks, coupon application, guest-cart merge, delivery methods.
+- `CouponService` — coupon lookup, validity windows, minimum subtotal, usage
+  limits, and integer-taka discount calculation.
+- `ProductBrowser` — catalog filters, sorts, pagination, and filter options.
 - `Money` — integer-taka formatting.
 
 ## Data model
 
 **Current tables:** `users`, `categories`, `brands`, `products`,
-`product_variants`, `product_images`.
+`product_variants`, `product_images`, `coupons`, `carts`, `cart_items`,
+`coupon_redemptions`, `addresses`.
 
+- `users`: `name`, `email`, `phone`, `password`; optional accounts.
 - `categories`: `parent_id`, `name`, `slug`, `icon`, `image`, `sort_order`,
   `is_active`.
 - `brands`: `name`, `slug`, `logo`.
@@ -173,10 +183,18 @@ describing stale behavior.
 - `product_variants`: `product_id`, `sku`, `size`, `color`, `price_override`,
   `stock`, `is_active`; unique `(product_id, size, color)`.
 - `product_images`: `product_id`, `path`, `alt`, `sort_order`, `is_primary`.
+- `coupons`: `code`, `type`, `value`, `minimum_subtotal`, `maximum_discount`,
+  `usage_limit`, `used_count`, `starts_at`, `ends_at`, `is_active`.
+- `carts`: `user_id`, `session_id`, `coupon_id`; unique `user_id` and `session_id`.
+- `cart_items`: `cart_id`, `product_id`, `product_variant_id`, `quantity`; unique
+  `(cart_id, product_id, product_variant_id)`.
+- `coupon_redemptions`: `coupon_id`, `user_id`, `session_id`, `order_id`,
+  `amount`.
+- `addresses`: `user_id`, `label`, `name`, `phone`, `address_line`, `area`,
+  `district`, `postal_code`, `is_default`.
 
-**Planned tables:** `carts`, `cart_items`, `coupons`, `coupon_redemptions`,
-`addresses`, `orders`, `order_items`, `order_addresses`, `order_status_histories`,
-`payments`, `stock_movements`, `reviews`, `wishlists`.
+**Planned tables:** `orders`, `order_items`, `order_addresses`,
+`order_status_histories`, `payments`, `stock_movements`, `reviews`, `wishlists`.
 
 ## Request flows
 
@@ -190,15 +208,30 @@ rated) → `ProductPresenter::card()` → `home.blade.php` → `x-product-card` 
 images)->firstOrFail()` → `ProductPresenter::detail()` → `product.blade.php`.
 Related products = same category, excluding current product.
 
-**Cart — `GET /cart` (temporary)**
-`CartController@index` → `DemoStorefront::cart()` / `summary()` → `cart.blade.php`.
-Phase 3 replaces this with `CartService` + `carts`/`cart_items`; all totals become
-server-computed.
+**Catalog browsing — `GET /products`, `GET /categories`, `GET /categories/{slug}`**
+`ProductController@index` / `CategoryController@show` → `ProductIndexRequest` →
+`ProductBrowser::paginate()` (filters, sort, `withAvailableStock`) →
+`ProductPresenter::card()` → `products/index.blade.php`. Category pages force the
+category filter. `CategoryController@index` lists categories/brands with counts.
 
-**Checkout — `GET /checkout` (temporary)**
-`CheckoutController@index` → `DemoStorefront::cart()` / `summary()` /
-`districts()` → `checkout.blade.php`. Phase 5 replaces this with `CheckoutService`
-+ `orders`/`order_items` + Form Requests.
+**Cart — `GET /cart`, JSON `/cart/items`, `/cart/coupon`**
+`CartController@index` → `CartService::current(false)` / `lines()` / `summary()` →
+`cart.blade.php`. `CartItemController` adds/updates/removes items and returns
+`{items, summary, count}`. `CartCouponController` applies/removes coupons and
+returns the same shape plus `message`. All price, stock, discount, delivery, and
+total values are server-computed. JS updates the DOM from these responses.
+
+**Checkout — `GET /checkout`**
+`CheckoutController@index` → `CartService::current(false)` / `lines()` /
+`summary()` / `deliveryMethods()` → `checkout.blade.php`. Empty carts redirect to
+`cart.index`. Order creation is still Phase 5; online payment is disabled until
+SSLCommerz is integrated.
+
+**Auth + account — `/login`, `/register`, `/forgot-password`, `/reset-password`, `/account/*`**
+Form Requests validate input; `AuthenticatedSessionController` and
+`RegisteredUserController` regenerate the session and merge the guest cart into the
+customer cart. Account profile/password/address writes are authorized by
+`AddressPolicy`; the first address becomes default.
 
 **Order success/failed (temporary)**
 `OrderController` → `DemoStorefront::order()` → `order/*.blade.php`. Phase 5 loads
@@ -221,8 +254,9 @@ tool/filters → safe response → fallback to rules when disabled/unavailable.
 | Add/change product fields | migration → `Product` → `ProductPresenter` → views/seeder |
 | Home sections | `HomeController@index` + `home.blade.php` |
 | Product page data | `ProductPresenter::detail()` + `product.blade.php` |
-| Cart/checkout totals | `config/bitmart.php` + `DemoStorefront` now; services later |
-| Categories/brands | model + seeder + header/nav view composer (Phase 2) |
+| Cart/checkout totals | `config/bitmart.php` + `CartService` + `CouponService` |
+| Categories/brands | model + seeder + `ShareLayoutData` + header/nav |
+| Auth/account | `routes/web.php` + `Auth/*` / `Account/*` controllers + requests + views |
 | Seed data | `app/Support/Catalog.php` + `database/seeders/*` |
 | Design tokens/copy | `docs/design/bitmart-design-system.md` + `resources/css/app.css` |
 | Tests | `tests/Feature/*` (Pest, `RefreshDatabase`, seed catalog) |
@@ -238,6 +272,22 @@ tool/filters → safe response → fallback to rules when disabled/unavailable.
   pages. Use factories for isolated model tests.
 - Run Pint on changed PHP files and the narrowest relevant Pest tests.
 - Never trust client-submitted prices, totals, discounts, or stock.
+
+## Engineering quality (required)
+
+Write this as production code, not a demo. Future agents must:
+
+- Prefer fresh, clear implementations over patching legacy demo code in place.
+- Apply SOLID, DRY, KISS, and single responsibility. Reuse services, Form Requests,
+  policies, presenters, and Blade components instead of copy-paste.
+- Keep controllers thin: validation in Form Requests, business rules in services,
+  authorization in policies, presentation mapping in presenters.
+- Keep one source of truth for money, stock, coupons, delivery, and totals.
+- Validate every write path, authorize every ownership boundary, and never trust
+  client-submitted prices, totals, discounts, or stock.
+- Remove dead/demo code when replacing it; leave every touched area cleaner.
+- Add or update focused Pest tests for behavior changes; run Pint and the relevant
+  test suite before finishing.
 
 ## Commands (DDEV)
 
@@ -265,6 +315,18 @@ ddev artisan route:list
   products, 82 variants, 8 images; all six storefront routes return 200.
   `ProductPresenter::card()` now exposes both `original` (home cards) and
   `originalPrice` (cart/related cards) for view compatibility.
+- **2026-11-12** — Phase 2 complete: `ProductBrowser`, `ProductIndexRequest`,
+  product/category controllers, `products/index` + `categories/index` views,
+  dynamic category/brand nav via `ShareLayoutData`, and `Product::withAvailableStock`.
+- **2026-11-12** — Phase 3 complete: persisted guest/user carts, cart items,
+  coupons/redemptions, server totals, delivery methods, guest-cart merge, JSON
+  cart endpoints, and server-driven cart UI/JS.
+- **2026-11-12** — Phase 4 complete: optional account registration/login/logout,
+  password reset, profile/password updates, address CRUD/default handling,
+  `AddressPolicy`, account views, and login throttling.
+- **2026-11-12** — Verified: `php artisan test --compact` green (35 tests, 166
+  assertions), `vendor/bin/pint --dirty` passed, `npm run build` passed, and
+  `route:list` exposes 33 application routes.
 </bitmart-backend-phase>
 <laravel-boost-guidelines>
 # Laravel Application

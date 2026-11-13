@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Product;
+use App\Models\User;
 
 beforeEach(function () {
     $this->seed();
@@ -29,6 +30,13 @@ test('an unknown product returns 404', function () {
 });
 
 test('the cart page renders items and the summary', function () {
+    $this->actingAs(User::factory()->create());
+
+    $this->postJson(route('cart.items.store'), [
+        'product' => 'premium-cotton-t-shirt',
+        'quantity' => 1,
+    ])->assertOk();
+
     $this->get(route('cart.index'))
         ->assertOk()
         ->assertSee('Shopping Cart')
@@ -37,6 +45,13 @@ test('the cart page renders items and the summary', function () {
 });
 
 test('the checkout page renders every step', function () {
+    $this->actingAs(User::factory()->create());
+
+    $this->postJson(route('cart.items.store'), [
+        'product' => 'premium-cotton-t-shirt',
+        'quantity' => 1,
+    ])->assertOk();
+
     $this->get(route('checkout.index'))
         ->assertOk()
         ->assertSee('Checkout')

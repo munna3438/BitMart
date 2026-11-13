@@ -23,21 +23,12 @@
                     <x-icon name="chevron-down" class="size-4 opacity-70" />
                 </button>
                 <div class="invisible absolute left-0 top-full z-50 w-72 origin-top scale-95 rounded-xl border bg-white p-2 opacity-0 shadow-lg transition-all duration-150 group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:scale-100 group-hover:opacity-100">
-                    @foreach ([
-                        'Men\'s Fashion' => 'shirt',
-                        'Women\'s Fashion' => 'gem',
-                        'Kids' => 'baby',
-                        'Electronics' => 'smartphone',
-                        'Beauty & Care' => 'leaf',
-                        'Home & Living' => 'lamp',
-                        'Footwear' => 'footprints',
-                        'Accessories' => 'watch',
-                    ] as $cat => $icon)
-                        <a href="#" class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-neutral-700 transition hover:bg-primary-50 hover:text-primary-800">
+                    @foreach ($layoutCategories as $category)
+                        <a href="{{ route('categories.show', $category) }}" class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-neutral-700 transition hover:bg-primary-50 hover:text-primary-800">
                             <span class="flex size-8 items-center justify-center rounded-md bg-neutral-100 text-neutral-500">
-                                <x-icon :name="$icon" class="size-4" />
+                                <x-icon :name="$category->icon ?? 'grid'" class="size-4" />
                             </span>
-                            {{ $cat }}
+                            {{ $category->name }}
                         </a>
                     @endforeach
                 </div>
@@ -45,10 +36,12 @@
 
             {{-- Desktop smart search --}}
             <div class="relative hidden flex-1 lg:block" data-search-wrap>
-                <form class="relative" role="search" action="#" onsubmit="return false;">
+                <form class="relative" role="search" action="{{ route('products.index') }}" method="GET">
                     <i class="fa-solid fa-magnifying-glass pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400"></i>
                     <input
                         type="search"
+                        name="q"
+                        value="{{ request('q') }}"
                         data-search-input
                         autocomplete="off"
                         placeholder="Search products or ask BitMart AI…"
@@ -123,7 +116,7 @@
 
                 <a href="{{ route('cart.index') }}" data-cart-nav class="{{ $iconBtn }}" aria-label="Shopping cart">
                     <x-icon name="cart" class="size-5.5" />
-                    <span class="{{ $pill }}" data-count="cart" hidden>0</span>
+                    <span class="{{ $pill }}" data-count="cart" @if (! $layoutCartCount) hidden @endif>{{ $layoutCartCount }}</span>
                 </a>
 
                 {{-- Mobile search trigger --}}
@@ -136,16 +129,23 @@
                         <span class="flex size-8 items-center justify-center rounded-full bg-primary-700 text-white">
                             <x-icon name="user" class="size-4.5" />
                         </span>
-                        Account
+                        {{ auth()->user()?->name ?? 'Account' }}
                         <x-icon name="chevron-down" class="size-4 opacity-70" />
                     </button>
                     <div class="invisible absolute right-0 top-full z-50 w-56 origin-top scale-95 rounded-xl border bg-white p-2 opacity-0 shadow-lg transition-all duration-150 group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:scale-100 group-hover:opacity-100">
-                        <a href="{{ route('order.success') }}" class="block rounded-lg px-3 py-2.5 text-sm font-medium text-neutral-700 transition hover:bg-neutral-100">My Orders</a>
-                        <a href="#" class="block rounded-lg px-3 py-2.5 text-sm font-medium text-neutral-700 transition hover:bg-neutral-100">Wishlist</a>
-                        <a href="#" class="block rounded-lg px-3 py-2.5 text-sm font-medium text-neutral-700 transition hover:bg-neutral-100">Addresses</a>
-                        <a href="#" class="block rounded-lg px-3 py-2.5 text-sm font-medium text-neutral-700 transition hover:bg-neutral-100">Help & Support</a>
-                        <div class="my-2 h-px bg-neutral-100"></div>
-                        <a href="#" class="block rounded-lg px-3 py-2.5 text-sm font-medium text-error-700 transition hover:bg-error-50">Sign Out</a>
+                        @auth
+                            <a href="{{ route('account.index') }}" class="block rounded-lg px-3 py-2.5 text-sm font-medium text-neutral-700 transition hover:bg-neutral-100">My account</a>
+                            <a href="{{ route('account.addresses.index') }}" class="block rounded-lg px-3 py-2.5 text-sm font-medium text-neutral-700 transition hover:bg-neutral-100">Addresses</a>
+                            <a href="{{ route('account.profile.edit') }}" class="block rounded-lg px-3 py-2.5 text-sm font-medium text-neutral-700 transition hover:bg-neutral-100">Profile</a>
+                            <div class="my-2 h-px bg-neutral-100"></div>
+                            <form method="POST" action="{{ route('logout') }}">
+                                @csrf
+                                <button type="submit" class="block w-full rounded-lg px-3 py-2.5 text-left text-sm font-medium text-error-700 transition hover:bg-error-50">Sign Out</button>
+                            </form>
+                        @else
+                            <a href="{{ route('login') }}" class="block rounded-lg px-3 py-2.5 text-sm font-medium text-neutral-700 transition hover:bg-neutral-100">Sign in</a>
+                            <a href="{{ route('register') }}" class="block rounded-lg px-3 py-2.5 text-sm font-medium text-primary-700 transition hover:bg-primary-50">Create account</a>
+                        @endauth
                     </div>
                 </div>
             </div>
@@ -153,22 +153,16 @@
 
         {{-- Secondary nav (desktop) --}}
         <nav class="hidden gap-6 pb-3 lg:flex" aria-label="Category shortcuts">
-            @foreach([
-                'Men\'s Fashion' => 'shirt',
-                'Women\'s Fashion' => 'gem',
-                'Panjabi & Kurta' => 'gift',
-                'Kids' => 'baby',
-                'Footwear' => 'footprints',
-                'Electronics' => 'smartphone',
-                'Home & Living' => 'lamp',
-                'Beauty & Care' => 'leaf',
-                'Offers' => 'tag',
-            ] as $cat => $icon)
-                <a href="#" class="group inline-flex items-center gap-1.5 text-[13px] font-medium text-neutral-600 transition hover:text-primary-700">
-                    <x-icon :name="$icon" class="size-4 text-neutral-400 transition group-hover:text-primary-600" />
-                    {{ $cat }}
+            @foreach ($layoutCategories as $category)
+                <a href="{{ route('categories.show', $category) }}" class="group inline-flex items-center gap-1.5 text-[13px] font-medium text-neutral-600 transition hover:text-primary-700">
+                    <x-icon :name="$category->icon ?? 'grid'" class="size-4 text-neutral-400 transition group-hover:text-primary-600" />
+                    {{ $category->name }}
                 </a>
             @endforeach
+            <a href="{{ route('products.index') }}" class="group inline-flex items-center gap-1.5 text-[13px] font-medium text-neutral-600 transition hover:text-primary-700">
+                <x-icon name="tag" class="size-4 text-neutral-400 transition group-hover:text-primary-600" />
+                All products
+            </a>
         </nav>
     </div>
 
@@ -178,14 +172,14 @@
             <button type="button" data-search-close class="inline-flex size-10 items-center justify-center rounded-md text-neutral-600 hover:bg-neutral-100" aria-label="Close search">
                 <x-icon name="x" class="size-5" />
             </button>
-            <div class="relative flex-1">
+            <form action="{{ route('products.index') }}" method="GET" class="relative flex-1">
                 <x-icon name="search" class="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-neutral-400" />
-                <input type="search" data-search-input-mobile autocomplete="off" autofocus placeholder="Search products or ask BitMart AI…"
+                <input type="search" name="q" value="{{ request('q') }}" data-search-input-mobile autocomplete="off" autofocus placeholder="Search products or ask BitMart AI…"
                     class="h-11 w-full rounded-full border border-neutral-300 bg-neutral-100/70 pl-10 pr-12 text-sm text-neutral-800 placeholder:text-neutral-400 focus:border-primary-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-600/30">
-                <div class="pointer-events-none absolute right-2 top-1/2 flex -translate-y-1/2 items-center rounded-full bg-ai-100 px-2 py-1">
+                <button type="submit" class="absolute right-2 top-1/2 flex -translate-y-1/2 items-center rounded-full bg-ai-100 px-2 py-1" aria-label="Search">
                     <x-icon name="sparkles" class="size-3 text-ai-600" />
-                </div>
-            </div>
+                </button>
+            </form>
         </div>
         <div class="space-y-5 overflow-y-auto px-4 py-5 pb-24">
             <div>
@@ -226,22 +220,18 @@
                 </button>
             </div>
             <nav class="space-y-0.5 overflow-y-auto px-2 py-2">
-                @foreach ([
-                    'Men\'s Fashion' => 'shirt',
-                    'Women\'s Fashion' => 'gem',
-                    'Kids' => 'baby',
-                    'Electronics' => 'smartphone',
-                    'Beauty & Care' => 'leaf',
-                    'Home & Living' => 'lamp',
-                    'Footwear' => 'footprints',
-                    'Accessories' => 'watch',
-                ] as $cat => $icon)
-                    <a href="#" class="flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium text-neutral-700 transition hover:bg-primary-50">
-                        <span class="flex size-9 items-center justify-center rounded-md bg-neutral-100 text-neutral-500"><x-icon :name="$icon" class="size-4.5" /></span>
-                        {{ $cat }}
+                @foreach ($layoutCategories as $category)
+                    <a href="{{ route('categories.show', $category) }}" class="flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium text-neutral-700 transition hover:bg-primary-50">
+                        <span class="flex size-9 items-center justify-center rounded-md bg-neutral-100 text-neutral-500"><x-icon :name="$category->icon ?? 'grid'" class="size-4.5" /></span>
+                        {{ $category->name }}
                         <x-icon name="chevron-right" class="ml-auto size-4 text-neutral-400" />
                     </a>
                 @endforeach
+                <a href="{{ route('products.index') }}" class="flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium text-primary-700 transition hover:bg-primary-50">
+                    <span class="flex size-9 items-center justify-center rounded-md bg-primary-50 text-primary-700"><x-icon name="tag" class="size-4.5" /></span>
+                    All products
+                    <x-icon name="chevron-right" class="ml-auto size-4 text-neutral-400" />
+                </a>
             </nav>
         </div>
     </div>

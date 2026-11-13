@@ -1,6 +1,7 @@
 @props([
     'id' => 'p-' . uniqid(),
     'name' => '',
+    'slug' => null,
     'href' => null,
     'price' => 0,
     'originalPrice' => null,
@@ -54,6 +55,7 @@
                 type="button"
                 data-quick-view-open
                 data-name="{{ $name }}"
+                @if ($slug) data-product="{{ $slug }}" @endif
                 data-price="{{ number_format($price) }}৳"
                 @if ($originalPrice) data-original="{{ number_format($originalPrice) }}৳" @endif
                 data-rating="{{ $rating ?? '' }}"
@@ -99,6 +101,7 @@
                 <button
                     type="button"
                     data-add-to-cart
+                    @if ($slug) data-product="{{ $slug }}" @endif
                     class="flex h-9 w-full items-center justify-center gap-1.5 rounded-md bg-primary-700 text-[13px] font-semibold text-white transition-colors hover:bg-primary-800 active:bg-primary-900">
                     <i class="fa-solid fa-cart-shopping text-sm"></i>
                     Add to Cart

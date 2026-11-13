@@ -89,6 +89,14 @@ class Product extends Model
             });
     }
 
+    public function scopeWithAvailableStock(Builder $query): Builder
+    {
+        return $query->withSum(
+            ['variants as available_stock' => fn (Builder $query) => $query->where('is_active', true)],
+            'stock',
+        );
+    }
+
     public function getImageAttribute(): ?string
     {
         if ($this->relationLoaded('images')) {
@@ -106,9 +114,9 @@ class Product extends Model
     public function getStockAttribute(): int
     {
         if ($this->relationLoaded('variants')) {
-            return (int) $this->variants->sum('stock');
+            return (int) $this->variants->where('is_active', true)->sum('stock');
         }
 
-        return (int) $this->variants()->sum('stock');
+        return (int) $this->variants()->where('is_active', true)->sum('stock');
     }
 }

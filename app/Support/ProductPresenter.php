@@ -9,6 +9,8 @@ final class ProductPresenter
 {
     public static function card(Product $product, ?string $label = null, ?string $reason = null): object
     {
+        $stock = (int) ($product->getAttribute('available_stock') ?? $product->stock);
+
         return (object) [
             'slug' => $product->slug,
             'name' => $product->name,
@@ -20,6 +22,8 @@ final class ProductPresenter
             'icon' => $product->icon,
             'image' => $product->image,
             'tint' => $product->tint,
+            'stock' => $stock,
+            'available' => $stock > 0,
             'label' => $label,
             'reason' => $reason,
         ];
@@ -31,6 +35,7 @@ final class ProductPresenter
     public static function detail(Product $product): array
     {
         $demo = Catalog::find($product->slug);
+        $variants = $product->variants->where('is_active', true);
 
         return [
             'slug' => $product->slug,
@@ -50,8 +55,8 @@ final class ProductPresenter
             'short' => $product->short_description ?? '',
             'description' => $product->description ?? '',
             'highlights' => $product->highlights ?? [],
-            'sizes' => $product->variants->pluck('size')->unique()->values()->all() ?: ['One size'],
-            'colors' => $product->variants->pluck('color')->unique()->values()->all() ?: ['Default'],
+            'sizes' => $variants->pluck('size')->unique()->values()->all() ?: ['One size'],
+            'colors' => $variants->pluck('color')->unique()->values()->all() ?: ['Default'],
             'deliveryDays' => $product->delivery_days ?? '2–4 days',
             'delivery' => $product->delivery_note ?? 'Delivery across Bangladesh',
             'cod' => $product->cod_available,

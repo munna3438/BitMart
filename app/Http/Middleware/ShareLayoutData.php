@@ -1,0 +1,34 @@
+<?php
+
+namespace App\Http\Middleware;
+
+use App\Models\Brand;
+use App\Models\Category;
+use App\Services\Cart\CartService;
+use Closure;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\View;
+use Symfony\Component\HttpFoundation\Response;
+
+class ShareLayoutData
+{
+    public function handle(Request $request, Closure $next): Response
+    {
+        if ($request->expectsJson()) {
+            return $next($request);
+        }
+
+        View::share('layoutCategories', Category::active()
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get(['id', 'name', 'slug', 'icon']));
+
+        View::share('layoutBrands', Brand::orderBy('name')
+            ->get(['id', 'name', 'slug']));
+
+        $cart = app(CartService::class);
+        View::share('layoutCartCount', $cart->count($cart->current(false)));
+
+        return $next($request);
+    }
+}

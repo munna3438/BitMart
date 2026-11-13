@@ -19,9 +19,9 @@
             </span>
             <span class="text-[11px] font-semibold">AI</span>
         </button>
-        <button type="button" data-account-nav class="flex flex-col items-center gap-0.5 py-2.5 text-neutral-500 hover:text-neutral-700">
+        <a href="{{ auth()->check() ? route('account.index') : route('login') }}" class="flex flex-col items-center gap-0.5 py-2.5 text-neutral-500 hover:text-neutral-700">
             <x-icon name="user" class="size-5.5" />
             <span class="text-[11px] font-semibold">Account</span>
-        </button>
+        </a>
     </div>
 </nav>

@@ -177,6 +177,7 @@
                                 type="button"
                                 data-add-to-cart
                                 data-pdp-add
+                                data-product="{{ $product['slug'] }}"
                                 class="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-lg bg-primary-700 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-800 active:scale-[0.99]"
                             >
                                 <x-icon name="cart" class="size-4.5" />
@@ -414,6 +415,7 @@
                     <x-product-card
                         :href="route('products.show', $relatedProduct['slug'])"
                         :name="$relatedProduct['name']"
+                        :slug="$relatedProduct['slug']"
                         :price="$relatedProduct['price']"
                         :original-price="$relatedProduct['originalPrice']"
                         :rating="$relatedProduct['rating']"
