@@ -50,6 +50,11 @@ class Coupon extends Model
         return $this->hasMany(CouponRedemption::class);
     }
 
+    public function orders(): HasMany
+    {
+        return $this->hasMany(Order::class);
+    }
+
     public function scopeActive(Builder $query): Builder
     {
         return $query

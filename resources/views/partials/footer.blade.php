@@ -37,7 +37,7 @@
                     <li><a href="#" class="transition hover:text-primary-700">Delivery</a></li>
                     <li><a href="#" class="transition hover:text-primary-700">Returns</a></li>
                     <li><a href="#" class="transition hover:text-primary-700">Payment</a></li>
-                    <li><a href="{{ route('order.success') }}" class="transition hover:text-primary-700">Order Tracking</a></li>
+                    <li><a href="{{ route('account.orders.index') }}" class="transition hover:text-primary-700">Order Tracking</a></li>
                 </ul>
             </div>
 

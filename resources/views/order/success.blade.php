@@ -17,8 +17,8 @@
                 <div class="mt-6 grid gap-3 sm:grid-cols-3">
                     @foreach([
                         ['Order number', $order['number'], 'receipt'],
-                        ['Total paid', '৳' . number_format($order['summary']['total']), 'banknote'],
-                        ['Payment', $order['paymentMethod'] . ' · ' . $order['paymentStatus'], 'check'],
+                        [$order['paymentStatusValue'] === 'paid' ? 'Total paid' : 'Order total', '৳' . number_format($order['summary']['total']), 'banknote'],
+                        ['Payment', $order['paymentMethod'] . ' · ' . $order['paymentStatus'], $order['paymentStatusValue'] === 'paid' ? 'check' : 'clock'],
                     ] as [$label, $value, $icon])
                         <div class="flex items-center gap-3 rounded-lg border border-neutral-200 bg-neutral-50 px-4 py-3 text-left">
                             <x-icon :name="$icon" class="size-4.5 shrink-0 text-primary-700" />
@@ -107,10 +107,11 @@
                                 {{ $order['address']['area'] }}<br>
                                 {{ $order['address']['phone'] }}
                             </address>
-                            <button type="button" class="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-primary-700 transition hover:text-primary-800">
-                                <x-icon name="pencil" class="size-3.5" />
-                                Edit address
-                            </button>
+                            @if ($order['trackingNumber'])
+                                <p class="mt-3 text-xs text-neutral-500">
+                                    {{ $order['carrier'] ? $order['carrier'].' · ' : '' }}Tracking {{ $order['trackingNumber'] }}
+                                </p>
+                            @endif
                         </div>
 
                         <div class="rounded-xl border border-neutral-200 bg-white p-5 shadow-xs">
@@ -125,8 +126,12 @@
                                 </div>
                                 <div class="flex items-center justify-between gap-3">
                                     <dt class="text-neutral-500">Status</dt>
-                                    <dd class="inline-flex items-center gap-1 font-medium text-success-700">
-                                        <x-icon name="check" class="size-3.5" />{{ $order['paymentStatus'] }}
+                                    <dd @class([
+                                        'inline-flex items-center gap-1 font-medium',
+                                        'text-success-700' => $order['paymentStatusValue'] === 'paid',
+                                        'text-neutral-700' => $order['paymentStatusValue'] !== 'paid',
+                                    ])>
+                                        <x-icon :name="$order['paymentStatusValue'] === 'paid' ? 'check' : 'clock'" class="size-3.5" />{{ $order['paymentStatus'] }}
                                     </dd>
                                 </div>
                                 <div class="flex items-center justify-between gap-3">
@@ -142,7 +147,16 @@
                 <div class="space-y-4">
                     <x-order-summary :lines="$order['lines']" :summary="$order['summary']" title="Payment summary" :show-items="false">
                         <x-slot:actions>
-                            <a href="{{ route('cart.index') }}" class="inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-primary-700 px-6 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-800 active:scale-[0.99]">
+                            @if ($order['canRetryPayment'])
+                                <form method="POST" action="{{ route('orders.pay', $order['number']) }}">
+                                    @csrf
+                                    <button type="submit" class="inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-primary-700 px-6 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-800 active:scale-[0.99]">
+                                        <x-icon name="lock" class="size-4" />
+                                        Complete payment
+                                    </button>
+                                </form>
+                            @endif
+                            <a href="{{ route('products.index') }}" class="inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-primary-700 px-6 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-800 active:scale-[0.99]">
                                 Continue shopping
                                 <x-icon name="arrow-right" class="size-4" />
                             </a>

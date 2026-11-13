@@ -27,11 +27,18 @@
                             </span>
                         @endif
 
+                        @php $wishlisted = in_array($product['slug'], $layoutWishlistIds ?? [], true); @endphp
                         <button
                             type="button"
                             data-wishlist
-                            class="absolute right-4 top-4 inline-flex size-10 items-center justify-center rounded-full bg-white/90 text-neutral-500 shadow-xs backdrop-blur transition hover:text-error-600"
-                            aria-label="Add to wishlist"
+                            data-wishlist-product="{{ $product['slug'] }}"
+                            @if ($wishlisted) data-wishlisted="true" @endif
+                            @class([
+                                'absolute right-4 top-4 inline-flex size-10 items-center justify-center rounded-full shadow-xs backdrop-blur transition hover:text-error-600',
+                                'bg-white/90 text-neutral-500' => ! $wishlisted,
+                                'bg-white text-error-600' => $wishlisted,
+                            ])
+                            aria-label="{{ $wishlisted ? 'Remove from wishlist' : 'Add to wishlist' }}"
                         >
                             <x-icon name="heart" filled class="size-5" />
                         </button>
@@ -193,8 +200,14 @@
                             <button
                                 type="button"
                                 data-wishlist
-                                class="inline-flex size-12 items-center justify-center rounded-lg border border-neutral-300 bg-white text-neutral-600 transition hover:border-error-600 hover:text-error-600"
-                                aria-label="Add to wishlist"
+                                data-wishlist-product="{{ $product['slug'] }}"
+                                @if ($wishlisted) data-wishlisted="true" @endif
+                                @class([
+                                    'inline-flex size-12 items-center justify-center rounded-lg border bg-white transition hover:border-error-600 hover:text-error-600',
+                                    'border-neutral-300 text-neutral-600' => ! $wishlisted,
+                                    'border-error-600 text-error-600' => $wishlisted,
+                                ])
+                                aria-label="{{ $wishlisted ? 'Remove from wishlist' : 'Add to wishlist' }}"
                             >
                                 <x-icon name="heart" class="size-5" />
                             </button>
@@ -231,7 +244,7 @@
                             <div class="min-w-0">
                                 <p class="text-sm font-bold text-ai-700">Need help choosing?</p>
                                 <p class="mt-1 text-xs leading-relaxed text-ai-800">Ask BitMart AI about fit, fabric and the right size for you.</p>
-                                <button type="button" data-ai-trigger class="mt-3 inline-flex h-9 items-center gap-1.5 rounded-lg bg-ai-600 px-4 text-xs font-semibold text-white transition hover:bg-ai-700">
+                                <button type="button" data-ai-trigger data-ai-product="{{ $product['slug'] }}" class="mt-3 inline-flex h-9 items-center gap-1.5 rounded-lg bg-ai-600 px-4 text-xs font-semibold text-white transition hover:bg-ai-700">
                                     <x-icon name="sparkles" class="size-3.5" />
                                     Ask BitMart AI
                                 </button>
@@ -323,29 +336,46 @@
 
                 {{-- Reviews --}}
                 <div class="border-t border-neutral-200 pt-8">
-                    <div class="mb-6 flex items-end justify-between gap-4">
+                    <div class="mb-6 flex flex-wrap items-end justify-between gap-4">
                         <div>
                             <h2 class="text-xl font-extrabold tracking-tight text-neutral-900 sm:text-2xl">Ratings &amp; reviews</h2>
                             <p class="mt-1.5 text-sm text-neutral-500">Only customers who bought this item can review it.</p>
                         </div>
-                        <button type="button" class="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-4 text-sm font-semibold text-neutral-800 transition hover:bg-neutral-50">
-                            <x-icon name="pencil" class="size-4" />
-                            Write a review
-                        </button>
+
+                        @if ($product['canReview'])
+                            <a href="#write-review" class="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg bg-primary-700 px-4 text-sm font-semibold text-white transition hover:bg-primary-800">
+                                <x-icon name="pencil" class="size-4" />
+                                Write a review
+                            </a>
+                        @elseif ($product['existingReview'])
+                            <span class="inline-flex items-center gap-1.5 rounded-full bg-warning-50 px-3 py-1.5 text-xs font-semibold text-warning-700">
+                                <x-icon name="clock" class="size-3.5" />
+                                Your review is {{ strtolower($product['existingReview']['status']) }}
+                            </span>
+                        @elseif (! auth()->check())
+                            <a href="{{ route('login') }}" class="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-4 text-sm font-semibold text-neutral-800 transition hover:bg-neutral-50">
+                                <x-icon name="user" class="size-4" />
+                                Sign in to review
+                            </a>
+                        @endif
                     </div>
 
                     <div class="grid gap-4 md:grid-cols-[240px_minmax(0,1fr)]">
                         <div class="rounded-xl border border-neutral-200 bg-white p-5 text-center">
-                            <p class="text-4xl font-extrabold tracking-tight text-neutral-900">{{ $product['rating'] }}</p>
+                            <p class="text-4xl font-extrabold tracking-tight text-neutral-900">{{ $product['reviews'] ? number_format($product['rating'], 1) : '—' }}</p>
                             <div class="mt-2 flex items-center justify-center gap-0.5">
                                 @for ($i = 0; $i < 5; $i++)
-                                    <x-icon name="star" filled class="size-4 text-warning-500" />
+                                    <x-icon name="star" filled class="size-4 {{ $i < round($product['rating']) ? 'text-warning-500' : 'text-neutral-200' }}" />
                                 @endfor
                             </div>
-                            <p class="mt-1.5 text-xs text-neutral-500">{{ number_format($product['reviews']) }} reviews</p>
-                            <span class="mt-3 inline-flex items-center gap-1 rounded-full bg-primary-50 px-2.5 py-1 text-[11px] font-semibold text-primary-800">
-                                <x-icon name="shield-check" class="size-3" />Verified reviews
-                            </span>
+                            <p class="mt-1.5 text-xs text-neutral-500">
+                                {{ $product['reviews'] ? number_format($product['reviews']).' '.\Illuminate\Support\Str::plural('review', $product['reviews']) : 'No reviews yet' }}
+                            </p>
+                            @if ($product['reviews'])
+                                <span class="mt-3 inline-flex items-center gap-1 rounded-full bg-primary-50 px-2.5 py-1 text-[11px] font-semibold text-primary-800">
+                                    <x-icon name="shield-check" class="size-3" />Verified reviews
+                                </span>
+                            @endif
                         </div>
 
                         <div class="space-y-2">
@@ -362,8 +392,45 @@
                         </div>
                     </div>
 
+                    @if ($product['canReview'])
+                        <div id="write-review" class="mt-5 rounded-xl border border-primary-200 bg-primary-50/60 p-4 sm:p-5">
+                            <h3 class="text-base font-bold text-neutral-900">Write a review</h3>
+                            <p class="mt-1 text-sm text-neutral-600">Share your experience with other shoppers. Reviews are published after moderation.</p>
+
+                            <form method="POST" action="{{ route('products.reviews.store', $product['slug']) }}" class="mt-4 space-y-4">
+                                @csrf
+                                <div>
+                                    <label for="rating" class="block text-sm font-semibold text-neutral-900">Rating <span class="text-error-700" aria-hidden="true">*</span></label>
+                                    <select id="rating" name="rating" required class="mt-2 h-11 w-full rounded-md border border-neutral-300 bg-white px-3.5 text-sm text-neutral-800 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600/30">
+                                        @foreach ([5, 4, 3, 2, 1] as $star)
+                                            <option value="{{ $star }}" @selected(old('rating') == $star)>{{ $star }} {{ \Illuminate\Support\Str::plural('star', $star) }}</option>
+                                        @endforeach
+                                    </select>
+                                    @error('rating')
+                                        <p class="mt-1.5 text-xs font-medium text-error-700" role="alert">{{ $message }}</p>
+                                    @enderror
+                                </div>
+
+                                <x-form-field label="Review title" name="title" placeholder="Sums up your experience" required />
+
+                                <div>
+                                    <label for="body" class="block text-sm font-semibold text-neutral-900">Your review <span class="text-error-700" aria-hidden="true">*</span></label>
+                                    <textarea id="body" name="body" rows="4" required placeholder="What did you like or dislike? How was the fit and quality?" class="mt-2 w-full rounded-md border border-neutral-300 bg-white px-3.5 py-3 text-sm text-neutral-800 placeholder:text-neutral-400 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600/30">{{ old('body') }}</textarea>
+                                    @error('body')
+                                        <p class="mt-1.5 text-xs font-medium text-error-700" role="alert">{{ $message }}</p>
+                                    @enderror
+                                </div>
+
+                                <button type="submit" class="inline-flex h-10 items-center gap-2 rounded-lg bg-primary-700 px-4 text-sm font-semibold text-white transition hover:bg-primary-800">
+                                    <x-icon name="send" class="size-4" />
+                                    Submit review
+                                </button>
+                            </form>
+                        </div>
+                    @endif
+
                     <div class="mt-5 space-y-3">
-                        @foreach ($product['reviewsList'] as $review)
+                        @forelse ($product['reviewsList'] as $review)
                             <article class="rounded-xl border border-neutral-200 bg-white p-4 sm:p-5">
                                 <div class="flex items-start justify-between gap-3">
                                     <div class="flex items-center gap-3">
@@ -382,14 +449,24 @@
                                             </div>
                                         </div>
                                     </div>
-                                    <span class="hidden shrink-0 items-center gap-1 rounded-full bg-success-50 px-2 py-0.5 text-[11px] font-semibold text-success-700 sm:inline-flex">
-                                        <x-icon name="check" class="size-3" />Verified purchase
-                                    </span>
+                                    @if ($review['verified'])
+                                        <span class="hidden shrink-0 items-center gap-1 rounded-full bg-success-50 px-2 py-0.5 text-[11px] font-semibold text-success-700 sm:inline-flex">
+                                            <x-icon name="check" class="size-3" />Verified purchase
+                                        </span>
+                                    @endif
                                 </div>
                                 <p class="mt-3 text-sm font-bold text-neutral-900">{{ $review['title'] }}</p>
                                 <p class="mt-1 text-sm leading-relaxed text-neutral-600">{{ $review['body'] }}</p>
                             </article>
-                        @endforeach
+                        @empty
+                            <div class="rounded-xl border border-dashed border-neutral-300 bg-white p-8 text-center">
+                                <span class="mx-auto flex size-12 items-center justify-center rounded-full bg-neutral-100 text-neutral-500">
+                                    <x-icon name="star" class="size-6" />
+                                </span>
+                                <p class="mt-3 text-sm font-semibold text-neutral-900">No reviews yet</p>
+                                <p class="mt-1 text-sm text-neutral-500">Reviews from verified buyers will appear here after moderation.</p>
+                            </div>
+                        @endforelse
                     </div>
                 </div>
             </div>

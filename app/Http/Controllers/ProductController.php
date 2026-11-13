@@ -5,8 +5,10 @@ namespace App\Http\Controllers;
 use App\Http\Requests\Catalog\ProductIndexRequest;
 use App\Models\Product;
 use App\Services\Catalog\ProductBrowser;
+use App\Services\Reviews\ReviewService;
 use App\Support\ProductPresenter;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class ProductController extends Controller
@@ -25,10 +27,16 @@ class ProductController extends Controller
         ]);
     }
 
-    public function show(string $slug): View
+    public function show(Request $request, string $slug, ReviewService $reviews): View
     {
         $product = Product::active()
-            ->with(['category', 'brand', 'variants', 'images'])
+            ->with([
+                'category',
+                'brand',
+                'variants',
+                'images',
+                'reviews' => fn ($query) => $query->approved()->with('user')->latest(),
+            ])
             ->where('slug', $slug)
             ->firstOrFail();
 
@@ -41,7 +49,11 @@ class ProductController extends Controller
             ->take(5)
             ->get();
 
-        $detail = ProductPresenter::detail($product);
+        $user = $request->user();
+        $existingReview = $user ? $reviews->existingReview($user, $product) : null;
+        $canReview = $user !== null && $reviews->canReview($user, $product);
+
+        $detail = ProductPresenter::detail($product, $canReview, $existingReview);
         $discount = $detail['originalPrice']
             ? round((1 - $detail['price'] / $detail['originalPrice']) * 100)
             : null;

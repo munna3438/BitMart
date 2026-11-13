@@ -44,10 +44,22 @@
             @endforeach
         </ol>
 
+        @if ($errors->any())
+            <div class="mb-6 rounded-xl border border-error-200 bg-error-50 p-4 text-sm text-error-800" role="alert">
+                <p class="font-semibold">We could not place your order yet.</p>
+                <ul class="mt-2 list-inside list-disc space-y-1">
+                    @foreach ($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
         <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-8">
 
             {{-- Form --}}
-            <form data-checkout-form data-subtotal="{{ $summary['subtotal'] }}" data-free-over="{{ $freeDeliveryThreshold }}" class="space-y-5" novalidate>
+            <form method="POST" action="{{ route('checkout.store') }}" data-checkout-form data-subtotal="{{ $summary['subtotal'] }}" data-free-over="{{ $freeDeliveryThreshold }}" class="space-y-5" novalidate>
+                @csrf
 
                 {{-- Contact --}}
                 <section class="rounded-xl border border-neutral-200 bg-white p-5 shadow-xs sm:p-6">
@@ -147,7 +159,7 @@
                     <div class="space-y-2.5">
                         {{-- Cash on delivery --}}
                         <label class="flex cursor-pointer items-start gap-3 rounded-lg border border-neutral-200 bg-white p-4 transition hover:border-neutral-300 has-[:checked]:border-primary-600 has-[:checked]:bg-primary-50/50 has-[:checked]:ring-1 has-[:checked]:ring-primary-600/20">
-                            <input type="radio" name="payment_method" value="cod" data-payment-option checked class="mt-0.5 size-4 shrink-0 accent-primary-700">
+                            <input type="radio" name="payment_method" value="cod" data-payment-option @checked(old('payment_method', 'cod') === 'cod') class="mt-0.5 size-4 shrink-0 accent-primary-700">
                             <span class="flex min-w-0 flex-1 items-start gap-3">
                                 <x-icon name="banknote" class="mt-0.5 size-4.5 shrink-0 text-primary-700" />
                                 <span class="min-w-0 flex-1">
@@ -161,22 +173,42 @@
                         </label>
 
                         {{-- Online payment --}}
-                        <div class="rounded-lg border border-neutral-200 bg-neutral-50 p-4 opacity-70">
-                            <label class="flex items-start gap-3">
-                                <input type="radio" name="payment_method" value="online" disabled class="mt-0.5 size-4 shrink-0 accent-primary-700">
+                        @if ($onlinePaymentEnabled)
+                            <label class="flex cursor-pointer items-start gap-3 rounded-lg border border-neutral-200 bg-white p-4 transition hover:border-neutral-300 has-[:checked]:border-primary-600 has-[:checked]:bg-primary-50/50 has-[:checked]:ring-1 has-[:checked]:ring-primary-600/20">
+                                <input type="radio" name="payment_method" value="sslcommerz" data-payment-option @checked(old('payment_method') === 'sslcommerz') class="mt-0.5 size-4 shrink-0 accent-primary-700">
                                 <span class="flex min-w-0 flex-1 items-start gap-3">
-                                    <x-icon name="card" class="mt-0.5 size-4.5 shrink-0 text-neutral-500" />
+                                    <x-icon name="card" class="mt-0.5 size-4.5 shrink-0 text-primary-700" />
                                     <span class="min-w-0 flex-1">
                                         <span class="flex items-center justify-between gap-3">
-                                            <span class="text-sm font-semibold text-neutral-700">bKash, Nagad or card</span>
-                                            <span class="shrink-0 rounded-full bg-neutral-200 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-neutral-600">Coming soon</span>
+                                            <span class="text-sm font-semibold text-neutral-900">bKash, Nagad or card</span>
+                                            <span class="shrink-0 rounded-full bg-primary-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary-700">Secure</span>
                                         </span>
-                                        <span class="mt-1 block text-xs text-neutral-500">Online payment through SSLCommerz will be available soon.</span>
+                                        <span class="mt-1 block text-xs text-neutral-500">Pay securely through SSLCommerz. You will be redirected to complete the payment.</span>
                                     </span>
                                 </span>
                             </label>
-                        </div>
+                        @else
+                            <div class="rounded-lg border border-neutral-200 bg-neutral-50 p-4 opacity-70">
+                                <label class="flex items-start gap-3">
+                                    <input type="radio" name="payment_method" value="online" disabled class="mt-0.5 size-4 shrink-0 accent-primary-700">
+                                    <span class="flex min-w-0 flex-1 items-start gap-3">
+                                        <x-icon name="card" class="mt-0.5 size-4.5 shrink-0 text-neutral-500" />
+                                        <span class="min-w-0 flex-1">
+                                            <span class="flex items-center justify-between gap-3">
+                                                <span class="text-sm font-semibold text-neutral-700">bKash, Nagad or card</span>
+                                                <span class="shrink-0 rounded-full bg-neutral-200 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-neutral-600">Coming soon</span>
+                                            </span>
+                                            <span class="mt-1 block text-xs text-neutral-500">Online payment through SSLCommerz will be available soon.</span>
+                                        </span>
+                                    </span>
+                                </label>
+                            </div>
+                        @endif
                     </div>
+
+                    @error('payment')
+                        <p class="mt-3 text-xs font-medium text-error-700" role="alert">{{ $message }}</p>
+                    @enderror
 
                     <p class="mt-3 flex items-start gap-2 text-xs text-neutral-500">
                         <x-icon name="lock" class="mt-0.5 size-3.5 shrink-0 text-primary-700" />
@@ -198,13 +230,12 @@
                         rows="3"
                         placeholder="Delivery instructions, landmark, preferred time…"
                         class="mt-2 w-full rounded-md border border-neutral-300 bg-white px-3.5 py-3 text-sm text-neutral-800 placeholder:text-neutral-400 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600/30"
-                    ></textarea>
+                    >{{ old('note') }}</textarea>
                 </section>
 
                 <button
                     type="button"
                     data-place-order
-                    data-success-url="{{ route('order.success') }}"
                     class="inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-primary-700 px-6 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-800 active:scale-[0.99] sm:hidden"
                 >
                     <x-icon name="lock" class="size-4" />
@@ -216,7 +247,7 @@
             <div class="lg:sticky lg:top-24 lg:self-start">
                 <x-order-summary :lines="$lines" :summary="$summary" title="Order Summary">
                     <x-slot:actions>
-                        <button type="button" data-place-order data-success-url="{{ route('order.success') }}" class="inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-primary-700 px-6 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-800 active:scale-[0.99]">
+                        <button type="button" data-place-order class="inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-primary-700 px-6 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-800 active:scale-[0.99]">
                             <x-icon name="lock" class="size-4" />
                             Place Order
                         </button>

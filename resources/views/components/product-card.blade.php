@@ -40,11 +40,18 @@
                 </span>
             @endif
 
+            @php $wishlisted = $slug && in_array($slug, $layoutWishlistIds ?? [], true); @endphp
             <button
                 type="button"
                 data-wishlist
-                class="absolute right-2 top-2 inline-flex size-8 items-center justify-center rounded-full bg-white/80 text-neutral-500 shadow-xs backdrop-blur transition hover:text-error-600 focus-visible:outline-primary-700"
-                aria-label="Add to wishlist"
+                @if ($slug) data-wishlist-product="{{ $slug }}" @endif
+                @if ($wishlisted) data-wishlisted="true" @endif
+                @class([
+                    'absolute right-2 top-2 inline-flex size-8 items-center justify-center rounded-full shadow-xs backdrop-blur transition hover:text-error-600 focus-visible:outline-primary-700',
+                    'bg-white/80 text-neutral-500' => ! $wishlisted,
+                    'bg-white text-error-600' => $wishlisted,
+                ])
+                aria-label="{{ $wishlisted ? 'Remove from wishlist' : 'Add to wishlist' }}"
             >
                 <x-icon name="heart" filled class="size-4" />
             </button>

@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\User;
 
@@ -61,18 +63,40 @@ test('the checkout page renders every step', function () {
         ->assertSee('data-place-order', escape: false);
 });
 
-test('the order success page renders the confirmed order', function () {
-    $this->get(route('order.success'))
+test('the order success page renders a persisted order', function () {
+    $order = Order::factory()->create(['number' => 'BM-2026-018427']);
+    OrderItem::factory()->create(['order_id' => $order->id]);
+
+    $this->withSession(['last_order_number' => $order->number])
+        ->get(route('order.success', $order->number))
         ->assertOk()
         ->assertSee('Order confirmed')
         ->assertSee('Order progress')
-        ->assertSee('Payment summary');
+        ->assertSee('Payment summary')
+        ->assertSee('BM-2026-018427');
 });
 
 test('the order failed page renders the failure state', function () {
-    $this->get(route('order.failed'))
+    $order = Order::factory()->create(['number' => 'BM-2026-018430']);
+
+    $this->withSession(['last_order_number' => $order->number])
+        ->get(route('order.failed', $order->number))
         ->assertOk()
         ->assertSee('Payment failed')
-        ->assertSee('Retry payment')
-        ->assertSee('No money has been taken');
+        ->assertSee('No money has been taken')
+        ->assertSee('BM-2026-018430');
+});
+
+test('another visitor cannot open someone elses order', function () {
+    $order = Order::factory()->create();
+
+    $this->get(route('order.success', $order->number))->assertNotFound();
+});
+
+test('responses include hardening security headers', function () {
+    $this->get('/')
+        ->assertOk()
+        ->assertHeader('X-Frame-Options', 'SAMEORIGIN')
+        ->assertHeader('X-Content-Type-Options', 'nosniff')
+        ->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
 });

@@ -2,26 +2,31 @@
 
 namespace App\Http\Controllers;
 
-use App\Support\DemoStorefront;
+use App\Http\Controllers\Concerns\AuthorizesOrders;
+use App\Models\Order;
+use App\Support\OrderPresenter;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class OrderController extends Controller
 {
-    public function success(): View
+    use AuthorizesOrders;
+
+    public function success(Request $request, Order $order): View
     {
+        $this->authorizeOrderAccess($request, $order);
+
         return view('order.success', [
-            'order' => DemoStorefront::order(),
+            'order' => OrderPresenter::detail($order),
         ]);
     }
 
-    public function failed(): View
+    public function failed(Request $request, Order $order): View
     {
-        $order = DemoStorefront::order();
-        $order['number'] = 'BM-2026-018430';
-        $order['paymentStatus'] = 'Failed';
+        $this->authorizeOrderAccess($request, $order);
 
         return view('order.failed', [
-            'order' => $order,
+            'order' => OrderPresenter::detail($order),
         ]);
     }
 }

@@ -33,13 +33,23 @@
                 </div>
 
                 <div class="mt-6 flex flex-col justify-center gap-2.5 sm:flex-row">
-                    <a href="{{ route('checkout.index') }}" class="inline-flex h-12 items-center justify-center gap-2 rounded-lg bg-primary-700 px-6 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-800 active:scale-[0.99]">
-                        <x-icon name="rotate-ccw" class="size-4" />
-                        Retry payment
-                    </a>
-                    <a href="{{ route('cart.index') }}" class="inline-flex h-12 items-center justify-center gap-2 rounded-lg border border-neutral-300 bg-white px-6 text-sm font-semibold text-neutral-800 transition hover:bg-neutral-50">
+                    @if ($order['canRetryPayment'])
+                        <form method="POST" action="{{ route('orders.pay', $order['number']) }}">
+                            @csrf
+                            <button type="submit" class="inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-primary-700 px-6 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-800 active:scale-[0.99]">
+                                <x-icon name="rotate-ccw" class="size-4" />
+                                Retry payment
+                            </button>
+                        </form>
+                    @else
+                        <a href="{{ route('checkout.index') }}" class="inline-flex h-12 items-center justify-center gap-2 rounded-lg bg-primary-700 px-6 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-800 active:scale-[0.99]">
+                            <x-icon name="rotate-ccw" class="size-4" />
+                            Start a new order
+                        </a>
+                    @endif
+                    <a href="{{ route('products.index') }}" class="inline-flex h-12 items-center justify-center gap-2 rounded-lg border border-neutral-300 bg-white px-6 text-sm font-semibold text-neutral-800 transition hover:bg-neutral-50">
                         <x-icon name="cart" class="size-4" />
-                        Back to cart
+                        Continue shopping
                     </a>
                 </div>
             </section>
@@ -70,7 +80,7 @@
 
                         <div class="mt-5 flex items-start gap-2.5 rounded-lg bg-info-50 p-4 text-sm text-info-700">
                             <x-icon name="info" class="mt-0.5 size-4.5 shrink-0" />
-                            <span>Your cart is saved. Retry with the same method, switch to another one, or choose Cash on Delivery at checkout.</span>
+                            <span>Your order is saved. Retry the payment, or contact support if the problem continues.</span>
                         </div>
                     </section>
 
@@ -78,24 +88,29 @@
                         <h2 class="text-base font-bold text-neutral-900">What you can do</h2>
 
                         <div class="mt-4 space-y-2.5">
-                            <a href="{{ route('checkout.index') }}" class="group flex items-start gap-3 rounded-lg border border-neutral-200 p-4 transition hover:border-primary-200 hover:bg-primary-50/40">
-                                <span class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-primary-700">
-                                    <x-icon name="rotate-ccw" class="size-4.5" />
-                                </span>
-                                <span class="min-w-0 flex-1">
-                                    <span class="block text-sm font-semibold text-neutral-900">Retry with the same method</span>
-                                    <span class="mt-0.5 block text-xs text-neutral-500">Double-check your {{ $order['paymentMethod'] }} details and try again.</span>
-                                </span>
-                                <x-icon name="arrow-right" class="mt-1 size-4 shrink-0 text-neutral-400 transition group-hover:translate-x-0.5 group-hover:text-primary-700" />
-                            </a>
+                            @if ($order['canRetryPayment'])
+                                <form method="POST" action="{{ route('orders.pay', $order['number']) }}">
+                                    @csrf
+                                    <button type="submit" class="group flex w-full items-start gap-3 rounded-lg border border-neutral-200 p-4 text-left transition hover:border-primary-200 hover:bg-primary-50/40">
+                                        <span class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-primary-700">
+                                            <x-icon name="rotate-ccw" class="size-4.5" />
+                                        </span>
+                                        <span class="min-w-0 flex-1">
+                                            <span class="block text-sm font-semibold text-neutral-900">Retry the payment</span>
+                                            <span class="mt-0.5 block text-xs text-neutral-500">Try {{ $order['paymentMethod'] }} again through SSLCommerz.</span>
+                                        </span>
+                                        <x-icon name="arrow-right" class="mt-1 size-4 shrink-0 text-neutral-400 transition group-hover:translate-x-0.5 group-hover:text-primary-700" />
+                                    </button>
+                                </form>
+                            @endif
 
-                            <a href="{{ route('checkout.index') }}" class="group flex items-start gap-3 rounded-lg border border-neutral-200 p-4 transition hover:border-primary-200 hover:bg-primary-50/40">
+                            <a href="{{ route('products.index') }}" class="group flex items-start gap-3 rounded-lg border border-neutral-200 p-4 transition hover:border-primary-200 hover:bg-primary-50/40">
                                 <span class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-primary-700">
-                                    <x-icon name="card" class="size-4.5" />
+                                    <x-icon name="cart" class="size-4.5" />
                                 </span>
                                 <span class="min-w-0 flex-1">
-                                    <span class="block text-sm font-semibold text-neutral-900">Change payment method</span>
-                                    <span class="mt-0.5 block text-xs text-neutral-500">Pay with bKash, Nagad, card or Cash on Delivery instead.</span>
+                                    <span class="block text-sm font-semibold text-neutral-900">Continue shopping</span>
+                                    <span class="mt-0.5 block text-xs text-neutral-500">Browse the catalog and place a new order.</span>
                                 </span>
                                 <x-icon name="arrow-right" class="mt-1 size-4 shrink-0 text-neutral-400 transition group-hover:translate-x-0.5 group-hover:text-primary-700" />
                             </a>

@@ -15,7 +15,8 @@ design doc immediately, then update the change log.
 - Design system source of truth: `docs/design/bitmart-design-system.md`.
 - **Pages that exist:** home `/`, product `/products/{slug}`, cart `/cart`,
   checkout `/checkout`, order success `/order/success`, order failed `/order/failed`.
-  Admin and account pages are NOT created yet.
+  Customer account/order pages and the custom Blade admin (`/admin/*`) exist from
+  the backend phase.
 
 ## Design intent (always re-read full doc for details)
 
@@ -118,58 +119,85 @@ describing stale behavior.
 | 2 | Browsing, categories, search, filters | Complete (2026-11-12) |
 | 3 | Cart persistence, coupons, server totals | Complete (2026-11-12) |
 | 4 | Auth + customer account (optional accounts) | Complete (2026-11-12) |
-| 5 | Checkout + order creation | Pending |
-| 6 | Payments: COD + SSLCommerz | Pending |
-| 7 | Inventory, fulfillment, order lifecycle | Pending |
-| 8 | Reviews, ratings, wishlist | Pending |
-| 9 | Custom Blade admin | Pending |
-| 10 | Notifications: email/SMS | Pending |
-| 11 | AI shopping layer | Pending |
-| 12 | Hardening, performance, deployment | Pending |
+| 5 | Checkout + order creation | Complete (2026-11-13) |
+| 6 | Payments: COD + SSLCommerz | Complete (2026-11-13) |
+| 7 | Inventory, fulfillment, order lifecycle | Complete (2026-11-13) |
+| 8 | Reviews, ratings, wishlist | Complete (2026-11-14) |
+| 9 | Custom Blade admin | Complete (2026-11-14) |
+| 10 | Notifications: email/SMS | Complete (2026-11-14) |
+| 11 | AI shopping layer | Complete (2026-11-14) |
+| 12 | Hardening, performance, deployment | Complete (2026-11-14) |
 
 ## Code map (current)
 
 | Area | Path |
 |---|---|
-| Routes | `routes/web.php` |
-| Controllers | `app/Http/Controllers/{Home,Product,Category,Cart,CartItem,CartCoupon,Checkout,Order}Controller.php`; `app/Http/Controllers/Auth/*`; `app/Http/Controllers/Account/*` |
-| Models | `app/Models/{User,Category,Brand,Product,ProductVariant,ProductImage,Coupon,Cart,CartItem,CouponRedemption,Address}.php` |
-| Enums | `app/Enums/{OrderStatus,PaymentStatus,PaymentMethod,DeliveryMethod,CouponType}.php` |
-| Services | `app/Services/Catalog/ProductBrowser.php`; `app/Services/Cart/{CartService,CouponService}.php` |
-| Requests | `app/Http/Requests/{Catalog,Cart,Auth,Account}/*.php` |
-| Policies | `app/Policies/AddressPolicy.php` |
-| Middleware | `app/Http/Middleware/ShareLayoutData.php` |
-| Support | `app/Support/{Catalog,ProductPresenter,DemoStorefront,Money}.php` |
-| Config | `config/bitmart.php` |
-| Migrations | `database/migrations/*_create_{categories,brands,products,product_variants,product_images,coupons,carts,cart_items,coupon_redemptions,addresses}_table.php`; `*_add_phone_to_users_table.php` |
-| Seeders | `database/seeders/{DatabaseSeeder,CategorySeeder,BrandSeeder,ProductSeeder,CouponSeeder}.php` |
-| Factories | `database/factories/{Category,Brand,Product,ProductVariant,ProductImage,Coupon,Cart,CartItem,Address,User}Factory.php` |
-| Views | `resources/views/{home,product,cart,checkout}.blade.php`, `resources/views/products/index.blade.php`, `resources/views/categories/index.blade.php`, `resources/views/auth/*`, `resources/views/account/*`, `resources/views/order/*.blade.php`, `resources/views/partials/*`, `resources/views/components/*` |
+| Routes | `routes/web.php`, `routes/admin.php` |
+| Controllers | `app/Http/Controllers/{Home,Product,Category,Cart,CartItem,CartCoupon,Checkout,Order,Payment,Sslcommerz,ProductReview,Wishlist,Ai}Controller.php`; `app/Http/Controllers/Auth/*`; `app/Http/Controllers/Account/*`; `app/Http/Controllers/Admin/{Dashboard,Order,Customer,Product,ProductVariant,Category,Brand,Coupon,Review}Controller.php`; shared `Concerns/AuthorizesOrders.php` |
+| Models | `app/Models/{User,Category,Brand,Product,ProductVariant,ProductImage,Coupon,Cart,CartItem,CouponRedemption,Address,Order,OrderItem,OrderAddress,OrderStatusHistory,Payment,StockMovement,Review,Wishlist}.php` |
+| Enums | `app/Enums/{OrderStatus,PaymentStatus,PaymentMethod,DeliveryMethod,StockMovementType,CouponType,ReviewStatus}.php` |
+| Services | `app/Services/Catalog/ProductBrowser.php`; `app/Services/Cart/{CartService,CouponService}.php`; `app/Services/Orders/{OrderService,OrderLifecycleService,OrderNumberGenerator}.php`; `app/Services/Inventory/InventoryService.php`; `app/Services/Payments/{PaymentService,SslcommerzGateway}.php`; `app/Services/Reviews/ReviewService.php`; `app/Services/Wishlist/WishlistService.php`; `app/Services/Notifications/{OrderNotifier,Sms/LogSmsGateway,Sms/HttpSmsGateway}.php`; `app/Services/Ai/{AiShoppingService,ConversationStore,RulesBasedResponder,IntentParser,Providers/NullProvider,Tools/CatalogSearchTool}.php` |
+| Contracts | `app/Contracts/Sms/SmsGateway.php`; `app/Contracts/Ai/AiProvider.php` |
+| Notifications | `app/Notifications/{OrderPlacedNotification,OrderStatusUpdatedNotification,NewOrderPlacedNotification}.php`; channel `app/Notifications/Channels/SmsChannel.php`; contract `app/Contracts/Sms/SmsGateway.php`; `app/Support/Sms/SmsMessage.php` |
+| Requests | `app/Http/Requests/{Catalog,Cart,Checkout,Auth,Account,Review,Admin,Ai}/*.php` |
+| Policies | `app/Policies/{AddressPolicy,OrderPolicy}.php` |
+| Middleware | `app/Http/Middleware/{ShareLayoutData,EnsureUserIsAdmin,SetSecurityHeaders}.php` |
+| Support | `app/Support/{Catalog,ProductPresenter,OrderPresenter,Money}.php`; `app/Support/Ai/AiReply.php` |
+| Config | `config/bitmart.php` (`delivery`, `districts`, `order_prefix`, `payments.sslcommerz`, `notifications`, `ai`) |
+| Migrations | `database/migrations/*_create_{categories,brands,products,product_variants,product_images,coupons,carts,cart_items,coupon_redemptions,addresses,orders,order_addresses,order_items,order_status_histories,payments,stock_movements,reviews,wishlists}_table.php`; `*_add_phone_to_users_table.php`; `*_add_is_admin_to_users_table.php` |
+| Seeders | `database/seeders/{DatabaseSeeder,CategorySeeder,BrandSeeder,ProductSeeder,CouponSeeder,AdminUserSeeder}.php` |
+| Factories | `database/factories/{Category,Brand,Product,ProductVariant,ProductImage,Coupon,Cart,CartItem,Address,User,Order,OrderItem,Payment,Review,Wishlist}Factory.php` |
+| Views | `resources/views/{home,product,cart,checkout}.blade.php`, `resources/views/products/index.blade.php`, `resources/views/categories/index.blade.php`, `resources/views/auth/*`, `resources/views/account/*`, `resources/views/order/*.blade.php`, `resources/views/admin/*`, `resources/views/partials/*`, `resources/views/components/*` |
 | JS | `resources/js/app.js` |
-| Tests | `tests/Feature/{StorefrontPagesTest,CatalogDomainTest,CatalogBrowsingTest,CartTest,AuthAccountTest}.php`, `tests/Unit/MoneyTest.php` |
+| Tests | `tests/Feature/{StorefrontPagesTest,CatalogDomainTest,CatalogBrowsingTest,CartTest,AuthAccountTest,CheckoutOrderTest,PaymentTest,OrderLifecycleTest,ReviewTest,WishlistTest,AdminTest,NotificationTest,AiChatTest}.php`, `tests/Unit/MoneyTest.php`, `tests/Unit/Ai/{IntentParserTest,CatalogSearchToolTest,ConversationStoreTest}.php` |
 
-**Planned future paths** (create only when the phase starts): `app/Jobs`, `app/Mail`,
-`app/Notifications`, `routes/admin.php`.
+**Planned future paths** (create only when the phase starts): `app/Jobs`.
 
 **Support class roles:**
-- `Catalog` — **seed/demo content source only** (products, demo reviews). Used by
-  seeders and `ProductPresenter` for reviews until Phase 8.
+- `Catalog` — **seed content source only** (products). Used by seeders.
 - `ProductPresenter` — maps Eloquent `Product` to the arrays/objects the existing
   Blade views expect. Change this before changing product view data contracts.
-- `DemoStorefront` — **temporary** order success/failed demo data only. Replaced
-  by persisted orders in Phase 5.
+- `OrderPresenter` — maps a persisted `Order` (items, address, payments, status
+  history) to the array shape used by `order/*` and account order views.
+- `OrderService` — the checkout transaction: coupon revalidation, order/items/
+  address/history creation, stock commit, coupon redemption, payment record,
+  optional address save, cart clear.
+- `OrderLifecycleService` — validated status transitions, timestamps, history,
+  and stock release on cancel/return.
+- `OrderNumberGenerator` — turns the temporary insert UUID into
+  `BM-{YEAR}-{000123}` (config `order_prefix`).
+- `InventoryService` — sale/restore/adjustment stock movements and idempotent
+  restoration.
+- `PaymentService` — payment records, online payment start/retry, paid/failed
+  handling; `SslcommerzGateway` — HTTP initiate/validate/amount matching.
 - `CartService` — guest/user cart resolution, cart lines, server totals, stock
   checks, coupon application, guest-cart merge, delivery methods.
 - `CouponService` — coupon lookup, validity windows, minimum subtotal, usage
   limits, and integer-taka discount calculation.
 - `ProductBrowser` — catalog filters, sorts, pagination, and filter options.
+- `ReviewService` — review eligibility (delivered order), one review per
+  user/product, submit/approve/reject, and rating recalculation.
+- `WishlistService` — auth-only add/remove/toggle and listing.
+- `OrderNotifier` — dispatches order-placed/status-change notifications to the
+  customer (mail + optional SMS) and the admin (mail), gated by config.
+- `SmsChannel` / `SmsGateway` — custom notification channel; `LogSmsGateway`
+  (default) or `HttpSmsGateway` (config `bitmart.notifications.sms.driver`).
+- `AiShoppingService` — AI layer orchestrator: conversation history + intent parsing +
+  provider interpretation (or zero-cost rules fallback) + catalog grounding + product card presentation.
+- `IntentParser` — regex and token intent parser (budget, keyword/category terms, gift, occasion, price sorting).
+- `CatalogSearchTool` — sole bridge between AI layer and product catalog; wraps `ProductBrowser` with in-stock and structured filters.
+- `RulesBasedResponder` — grounded natural language copy generator and contextual suggestions.
+- `ConversationStore` — in-session short turn memory per surface.
+- `SetSecurityHeaders` — middleware enforcing security headers (X-Frame-Options, X-Content-Type-Options, Referrer-Policy, X-XSS-Protection).
 - `Money` — integer-taka formatting.
 
 ## Data model
 
 **Current tables:** `users`, `categories`, `brands`, `products`,
 `product_variants`, `product_images`, `coupons`, `carts`, `cart_items`,
-`coupon_redemptions`, `addresses`.
+`coupon_redemptions`, `addresses`, `orders`, `order_addresses`, `order_items`,
+`order_status_histories`, `payments`, `stock_movements`, `reviews`,
+`wishlists`.
 
 - `users`: `name`, `email`, `phone`, `password`; optional accounts.
 - `categories`: `parent_id`, `name`, `slug`, `icon`, `image`, `sort_order`,
@@ -192,9 +220,28 @@ describing stale behavior.
   `amount`.
 - `addresses`: `user_id`, `label`, `name`, `phone`, `address_line`, `area`,
   `district`, `postal_code`, `is_default`.
+- `orders`: `number` (`BM-YYYY-000123`), `user_id`, `guest_token`, `status`,
+  `payment_status`, `payment_method`, `delivery_method`, `currency`, `subtotal`,
+  `discount`, `delivery_charge`, `total`, `coupon_id`, `coupon_code`,
+  customer name/email/phone, `note`, `carrier`, `tracking_number`, lifecycle
+  timestamps (`placed_at` … `returned_at`).
+- `order_items`: `order_id`, nullable `product_id`/`product_variant_id`, name,
+  slug, sku, size, color, `unit_price`, `quantity`, `line_total`, display
+  icon/tint/image. Snapshots survive catalog changes.
+- `order_addresses`: `order_id`, `type` (unique per order), name, phone,
+  address line, area, district, postal code.
+- `order_status_histories`: `order_id`, `status`, `note`, `user_id`.
+- `payments`: `order_id`, `method`, `gateway`, `status`, `amount`, `currency`,
+  unique `transaction_id`, `gateway_transaction_id`, JSON `payload`,
+  `paid_at`/`failed_at`.
+- `stock_movements`: product/variant/order/user, `type` (`sale`/`restore`/
+  `adjustment`), signed `quantity`, `stock_after`, `reason`.
+- `reviews`: `product_id`, `user_id`, nullable `order_id`, `rating`, `title`,
+  `body`, `status` (`pending`/`approved`/`rejected`), `approved_at`; unique
+  `(user_id, product_id)`.
+- `wishlists`: `user_id`, `product_id`; unique `(user_id, product_id)`.
 
-**Planned tables:** `orders`, `order_items`, `order_addresses`,
-`order_status_histories`, `payments`, `stock_movements`, `reviews`, `wishlists`.
+**Planned tables:** none.
 
 ## Request flows
 
@@ -221,31 +268,92 @@ category filter. `CategoryController@index` lists categories/brands with counts.
 returns the same shape plus `message`. All price, stock, discount, delivery, and
 total values are server-computed. JS updates the DOM from these responses.
 
-**Checkout — `GET /checkout`**
+**Checkout — `GET /checkout`, `POST /checkout`**
 `CheckoutController@index` → `CartService::current(false)` / `lines()` /
 `summary()` / `deliveryMethods()` → `checkout.blade.php`. Empty carts redirect to
-`cart.index`. Order creation is still Phase 5; online payment is disabled until
-SSLCommerz is integrated.
+`cart.index`; online payment is shown only when `payments.sslcommerz.enabled`.
+`CheckoutController@store` → `StoreOrderRequest` → `OrderService::place()`.
+Placement revalidates the coupon, creates the order (`TMP-{uuid}` then
+`BM-{YEAR}-{000123}`), items, shipping address and status history, commits stock,
+records the coupon redemption and a pending `payments` row, optionally saves the
+customer address, and clears the cart. The session stores `last_order_number`
+plus `orders.{number}` guest access. COD redirects to `order.success`; SSLCommerz
+redirects to the gateway or to `order.failed` on setup failure.
 
 **Auth + account — `/login`, `/register`, `/forgot-password`, `/reset-password`, `/account/*`**
 Form Requests validate input; `AuthenticatedSessionController` and
 `RegisteredUserController` regenerate the session and merge the guest cart into the
 customer cart. Account profile/password/address writes are authorized by
-`AddressPolicy`; the first address becomes default.
+`AddressPolicy`; the first address becomes default. `Account/OrderController` lists
+the customer's orders, shows status/timeline detail (`OrderPolicy::view`), and
+cancels eligible orders (`OrderPolicy::cancel`).
 
-**Order success/failed (temporary)**
-`OrderController` → `DemoStorefront::order()` → `order/*.blade.php`. Phase 5 loads
-a real persisted order by number.
+**Order pages — `GET /orders/{number}/success`, `GET /orders/{number}/failed`**
+`OrderController` → `AuthorizesOrders` (owner, guest-token session entry, or
+`last_order_number`) → `OrderPresenter::detail()` → `order/*.blade.php`. A
+non-owner or unknown guest gets a 404.
 
-**Planned payment flow:** checkout → create order (pending) → redirect to
-SSLCommerz → callback/IPN verified → update `payments` → update order
-`payment_status`/`status` → notify.
+**Payments — `POST /orders/{number}/pay`, `/payments/sslcommerz/*`**
+`PaymentService::startOnlinePayment()` reuses or creates a pending SSLCommerz
+payment, calls `SslcommerzGateway::initiate()`, and returns the gateway URL.
+`SslcommerzController` success/IPN callbacks validate `val_id` through the
+SSLCommerz validation API, match amount/currency, then `markPaid()` (payment paid,
+order payment_status paid, pending order confirmed). Fail/cancel callbacks and
+validation errors call `markFailed()`, leaving the pending order retryable. Callback
+routes are CSRF-exempt in `bootstrap/app.php`.
 
-**Planned admin flow:** `/admin` → admin middleware → Blade CRUD resources →
-policies → audit/status history.
+**Inventory + order lifecycle**
+`OrderService` calls `InventoryService::commitSale()` inside the placement
+transaction; each line writes a signed `stock_movements` sale row.
+`OrderLifecycleService` enforces `OrderStatus` transitions, timestamps, history,
+carrier/tracking, and releases stock on cancel/return. Restoration is idempotent:
+an order is only restored once even if cancel is called again. After commit,
+placement and status changes dispatch customer/admin notifications via
+`OrderNotifier` (`DB::afterCommit`).
 
-**Planned AI flow:** `POST /ai/chat` → `AiShoppingService` → catalog search
-tool/filters → safe response → fallback to rules when disabled/unavailable.
+**Reviews + wishlist — `POST /products/{slug}/reviews`, `/wishlist`**
+`ProductReviewController@store` → `StoreReviewRequest` → `ReviewService::submit()`
+(requires a delivered order containing the product, one review per user/product;
+new reviews are `pending`). Approved reviews are loaded by `ProductController@show`
+and rendered in `product.blade.php`. `WishlistController` (auth-only) toggles via
+`WishlistService`; the header count and `account.wishlist` grid are driven from
+`ShareLayoutData` and `resources/js/app.js` (JSON toggle).
+
+**Admin — `/admin/*` (custom Blade, `admin` middleware)**
+`EnsureUserIsAdmin` gates every route in `routes/admin.php` (loaded in
+`bootstrap/app.php`). `Admin/DashboardController` summarises activity;
+`Admin/OrderController` filters orders and applies validated `OrderStatus`
+transitions through `OrderLifecycleService`; `Admin/ProductController` +
+`Admin/ProductVariantController` manage catalog and stock;
+`Admin/{Category,Brand,Coupon}Controller` manage taxonomy/promos;
+`Admin/CustomerController` lists customers and lifetime spend;
+`Admin/ReviewController` approves/rejects reviews (ratings recalculated).
+Admins are seeded by `AdminUserSeeder` from `ADMIN_EMAIL`/`ADMIN_PASSWORD`.
+
+**Notifications**
+`OrderNotifier` sends `OrderPlacedNotification` (customer mail + optional SMS),
+`NewOrderPlacedNotification` (admin mail), and `OrderStatusUpdatedNotification`
+(customer mail + optional SMS) through on-demand routes. SMS uses the custom
+`SmsChannel` + `SmsGateway` binding (`LogSmsGateway` default, `HttpSmsGateway`
+when `bitmart.notifications.sms.driver=http`). Mail/SMS are toggled by
+`bitmart.notifications.mail` and `bitmart.notifications.sms.enabled`.
+
+**AI shopping layer — `POST /ai/chat`**
+`AiController@chat` (throttled by `throttle:ai` RateLimiter, ~20/min per user/IP) → `AiChatRequest`
+(validates `message`, optional `surface` [assistant|search|product], optional `product` slug) →
+`AiShoppingService::chat()` (session conversation history via `ConversationStore`, pluggable
+`AiProvider` with zero-cost `NullProvider` fallback) → `IntentParser` (budget, keyword/category terms,
+gift, occasion, sort) → `CatalogSearchTool` (queries `ProductBrowser` with in_stock filter, structured
+price/category filters, terms) → `RulesBasedResponder` (grounded text + contextual suggestions) →
+maps products through `ProductPresenter::card()` into `AiReply`. On product surface, answers product details
+and suggests related products. Session tracks turns for follow-ups (e.g. "show cheaper ones"). Front-end
+`askAI()` renders real catalog product cards linking to PDP with quick inline add-to-cart.
+
+**Hardening, performance & deployment**
+`SetSecurityHeaders` middleware enforces `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`,
+`X-XSS-Protection: 1; mode=block`, and `Referrer-Policy: strict-origin-when-cross-origin`. Production
+caching verified (`config:cache`, `route:cache`, `view:cache`). Health check route `/up`. DB query
+performance safeguarded by compound indexes on foreign keys and frequently queried status/filter columns.
 
 ## Where to change what
 
@@ -255,6 +363,13 @@ tool/filters → safe response → fallback to rules when disabled/unavailable.
 | Home sections | `HomeController@index` + `home.blade.php` |
 | Product page data | `ProductPresenter::detail()` + `product.blade.php` |
 | Cart/checkout totals | `config/bitmart.php` + `CartService` + `CouponService` |
+| Checkout/order creation | `StoreOrderRequest` + `OrderService` + `OrderPresenter` |
+| Payments/SSLCommerz | `PaymentService` + `SslcommerzGateway` + `SslcommerzController` + config/env |
+| Order status/inventory | `OrderStatus` + `OrderLifecycleService` + `InventoryService` |
+| Reviews/ratings | `ReviewStatus` + `ReviewService` + `ProductReviewController` + `product.blade.php` |
+| Wishlist | `WishlistService` + `WishlistController` + `ShareLayoutData` + `resources/js/app.js` |
+| Admin panel | `routes/admin.php` + `Admin/*` controllers/requests/views + `EnsureUserIsAdmin` |
+| Notifications (mail/SMS) | `OrderNotifier` + `app/Notifications/*` + `SmsChannel`/`SmsGateway` + `config/bitmart.php` |
 | Categories/brands | model + seeder + `ShareLayoutData` + header/nav |
 | Auth/account | `routes/web.php` + `Auth/*` / `Account/*` controllers + requests + views |
 | Seed data | `app/Support/Catalog.php` + `database/seeders/*` |
@@ -327,6 +442,59 @@ ddev artisan route:list
 - **2026-11-12** — Verified: `php artisan test --compact` green (35 tests, 166
   assertions), `vendor/bin/pint --dirty` passed, `npm run build` passed, and
   `route:list` exposes 33 application routes.
+- **2026-11-13** — Phase 5 complete: checkout POST, `StoreOrderRequest`,
+  `OrderService` placement transaction (coupon revalidation, order/items/address/
+  history, order number generation, address save, cart clear), order success/failed
+  pages via `OrderPresenter` + `AuthorizesOrders`, account order list/detail, and
+  `OrderPolicy`. `DemoStorefront` removed.
+- **2026-11-13** — Phase 6 complete: `PaymentMethod` reduced to COD + SSLCommerz,
+  payment records with unique transaction IDs, `PaymentService` paid/failed/retry
+  handling, `SslcommerzGateway` initiate/validate/amount match, success/fail/cancel/
+  IPN callbacks with CSRF exemptions, checkout online-payment gating, and retry flow.
+- **2026-11-13** — Phase 7 complete: `StockMovementType`, `stock_movements`,
+  `InventoryService` sale/restore/adjustment with idempotent restoration,
+  `OrderStatus` transition rules, `OrderLifecycleService` timestamps/history/stock
+  release, carrier/tracking, and account cancellation.
+- **2026-11-13** — Verified: `php artisan test --compact` green (55 tests, 308
+  assertions) including `CheckoutOrderTest`, `PaymentTest`, `OrderLifecycleTest`;
+  `vendor/bin/pint --dirty` passed; `route:list` exposes 42 application routes.
+- **2026-11-14** — Phase 8 complete: `ReviewStatus`, `reviews`/`wishlists`
+  migrations + models + factories, `ReviewService` (delivered-order eligibility,
+  one review per user/product, approval/rejection with rating recalculation),
+  `WishlistService`, `StoreReviewRequest`, `ProductReviewController`,
+  `WishlistController`, `account.wishlist` view, DB-backed `ProductPresenter`
+  review data, wishlist buttons/counters and JSON toggle in `resources/js/app.js`.
+- **2026-11-14** — Phase 9 complete: `users.is_admin`, `EnsureUserIsAdmin`,
+  `AdminUserSeeder`, `routes/admin.php` + `admin` middleware alias, custom Blade
+  `Admin/*` controllers/requests/views (dashboard, orders, customers, products,
+  variants, categories, brands, coupons, review moderation), and the admin
+  layout.
+- **2026-11-14** — Phase 10 complete: `bitmart.notifications` config,
+  `OrderNotifier`, `OrderPlacedNotification`/`OrderStatusUpdatedNotification`/
+  `NewOrderPlacedNotification`, custom `SmsChannel` + `SmsGateway`
+  (`LogSmsGateway`/`HttpSmsGateway`), and post-commit notification dispatch from
+  `OrderService` and `OrderLifecycleService`.
+- **2026-11-14** — Phase 11 complete: `bitmart.ai` config, `AiProvider` contract +
+  `NullProvider` (zero-cost rules-first default), `AiChatRequest` + `AiController@chat`
+  (throttled by `throttle:ai` RateLimiter), `AiShoppingService` orchestrator,
+  `IntentParser` (budget, keyword/category terms, gift, occasion, sort), `CatalogSearchTool`
+  (grounded queries through `ProductBrowser`), `RulesBasedResponder`, `ConversationStore`
+  (short turn session history), and `AiReply` DTO. Front-end `resources/js/app.js` updated
+  to call `/ai/chat`, rendering real DB product cards with direct PDP links and inline add-to-cart,
+  smart search natural-language query routing, and PDP Q&A product context. Feature & unit test suite
+  added (`AiChatTest`, `IntentParserTest`, `CatalogSearchToolTest`, `ConversationStoreTest`).
+- **2026-11-14** — Phase 12 complete: `SetSecurityHeaders` middleware attached to web group
+  (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `X-XSS-Protection`), production
+  caching verified (`config:cache`, `route:cache`, `view:cache`), database indexing and schema verified
+  with fresh migration and seeds, `.env.example` completed with all configuration keys.
+- **2026-11-14** — Verified: `php artisan test --compact` green (111 tests, 542 assertions)
+  including all 11 test suites; `vendor/bin/pint --dirty` passed; `npm run build` passed;
+  `route:list` exposes 87 routes; `migrate:fresh --seed` runs cleanly with all seeders.
+- **2026-11-14** — Verified: `php artisan test --compact` green (84 tests, 423
+  assertions) including `ReviewTest`, `WishlistTest`, `AdminTest`,
+  `NotificationTest`; `vendor/bin/pint --dirty` passed; `npm run build` passed;
+  `route:list` exposes 86 routes; `migrate:fresh --seed` runs cleanly with the
+  seeded admin user.
 </bitmart-backend-phase>
 <laravel-boost-guidelines>
 # Laravel Application

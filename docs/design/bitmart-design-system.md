@@ -531,6 +531,14 @@ tokens and components above — no new colors, no new type scale, no new radii.
 
 `x-product-thumb` (tinted icon placeholder), `x-breadcrumb`, `x-order-summary` (items + totals + action slot), `x-form-field`, `x-form-select`. `x-product-card` gained a `:href` prop; `x-layouts.app` gained `title` and `description` props.
 
+### 17.7 AI Shopping Layer Integration
+
+- Assistant sheet connected to live server endpoint `POST /ai/chat` (CSRF + rate limited).
+- Real product cards rendered with live price, strike-through original price, stock status, direct links to product detail pages, and quick inline add-to-cart action.
+- Dynamic suggestion chips update per conversation turn based on intent and search results.
+- Smart search inputs automatically route conversational and natural-language queries (e.g. budgets, occasions, gifts) to BitMart AI while preserving standard catalog filtering for plain keywords.
+- Product detail page Q&A passes product context to answer fit, fabric, and delivery questions, suggesting related products from the same category.
+
 ---
 
 ## 18. Phase Roadmap
@@ -538,7 +546,7 @@ tokens and components above — no new colors, no new type scale, no new radii.
 - **Phase 1 — Design system (✅ done, v1.0):** tokens, colors, typography, space, radius, shadows, components, product card, header/footer, AI language, trust, responsive, motion, a11y.
 - **Phase 2 — Visual direction mock (✅ done):** homepage + storefront pages (product, cart, checkout, order success/failed) in Laravel + Blade + Tailwind v4.
 - **Phase 3 — Implementation:** Next.js + Tailwind + shadcn build-out of pages & flows.
-- **Phase 4 — AI features:** integrate AI search/assistant/support/seller tools using the existing visual language.
+- **Phase 4 — AI features (✅ done in Blade mock/storefront):** integrated AI search/assistant/product Q&A using the existing visual language and approved copy.
 
 ---
 
@@ -546,3 +554,4 @@ tokens and components above — no new colors, no new type scale, no new radii.
 
 - **v1.0** — Initial design system established (tokens, components, AI language, trust, responsive, motion, a11y). No pages created.
 - **v1.1** — Storefront pages built in the Laravel/Blade stack: product detail, cart, checkout, order success, order failed. Added shared components (product thumb, breadcrumb, order summary, form field, form select), `:href` on the product card, `title`/`description` on the layout, and live summary/selection/validation behaviour in `resources/js/app.js`. No token changes.
+- **v1.2** — AI shopping layer wired to live backend: assistant sheet, smart search natural-language routing, PDP Q&A with live database products and dynamic suggestion chips. Adheres strictly to AI visual language, approved copy states, and zero-cost rules-first fallback.

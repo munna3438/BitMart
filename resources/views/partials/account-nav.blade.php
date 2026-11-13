@@ -1,6 +1,8 @@
 @php
     $links = [
         ['route' => 'account.index', 'pattern' => 'account.index', 'label' => 'Overview', 'icon' => 'user'],
+        ['route' => 'account.orders.index', 'pattern' => 'account.orders.*', 'label' => 'Orders', 'icon' => 'package'],
+        ['route' => 'account.wishlist.index', 'pattern' => 'account.wishlist.*', 'label' => 'Wishlist', 'icon' => 'heart'],
         ['route' => 'account.profile.edit', 'pattern' => 'account.profile.*', 'label' => 'Profile', 'icon' => 'pencil'],
         ['route' => 'account.addresses.index', 'pattern' => 'account.addresses.*', 'label' => 'Addresses', 'icon' => 'map-pin'],
         ['route' => 'account.password.edit', 'pattern' => 'account.password.*', 'label' => 'Password', 'icon' => 'lock'],

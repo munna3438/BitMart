@@ -2,7 +2,9 @@
 
 namespace App\Support;
 
+use App\Enums\ReviewStatus;
 use App\Models\Product;
+use App\Models\Review;
 use Illuminate\Support\Collection;
 
 final class ProductPresenter
@@ -32,10 +34,21 @@ final class ProductPresenter
     /**
      * @return array<string, mixed>
      */
-    public static function detail(Product $product): array
-    {
-        $demo = Catalog::find($product->slug);
+    public static function detail(
+        Product $product,
+        bool $canReview = false,
+        ?Review $existingReview = null,
+    ): array {
         $variants = $product->variants->where('is_active', true);
+        $reviews = self::approvedReviews($product);
+        $reviewCount = $reviews->count();
+        $breakdown = collect([5, 4, 3, 2, 1])
+            ->mapWithKeys(fn (int $star): array => [
+                $star => $reviewCount > 0
+                    ? (int) round($reviews->where('rating', $star)->count() / $reviewCount * 100)
+                    : 0,
+            ])
+            ->all();
 
         return [
             'slug' => $product->slug,
@@ -60,10 +73,41 @@ final class ProductPresenter
             'deliveryDays' => $product->delivery_days ?? '2–4 days',
             'delivery' => $product->delivery_note ?? 'Delivery across Bangladesh',
             'cod' => $product->cod_available,
-            'ratingBreakdown' => $demo['ratingBreakdown'] ?? [5 => 0, 4 => 0, 3 => 0, 2 => 0, 1 => 0],
+            'ratingBreakdown' => $breakdown,
             'specs' => $product->specs ?? [],
-            'reviewsList' => $demo['reviewsList'] ?? [],
+            'reviewsList' => $reviews->map(fn (Review $review): array => [
+                'name' => $review->user?->name ?? 'BitMart customer',
+                'rating' => $review->rating,
+                'date' => $review->created_at?->format('j M Y') ?? '',
+                'title' => $review->title,
+                'body' => $review->body,
+                'verified' => $review->isVerified(),
+            ])->all(),
+            'canReview' => $canReview,
+            'existingReview' => $existingReview ? [
+                'status' => $existingReview->status->label(),
+                'pending' => $existingReview->status === ReviewStatus::Pending,
+            ] : null,
         ];
+    }
+
+    /**
+     * @return Collection<int, Review>
+     */
+    private static function approvedReviews(Product $product): Collection
+    {
+        if ($product->relationLoaded('reviews')) {
+            return $product->reviews
+                ->where('status', ReviewStatus::Approved)
+                ->sortByDesc('created_at')
+                ->values();
+        }
+
+        return $product->reviews()
+            ->approved()
+            ->with('user')
+            ->latest()
+            ->get();
     }
 
     /**

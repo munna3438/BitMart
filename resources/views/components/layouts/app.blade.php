@@ -22,6 +22,9 @@
     data-cart-store="{{ route('cart.items.store') }}"
     data-cart-item-template="{{ route('cart.items.update', ['cartItem' => '__ID__']) }}"
     data-cart-coupon="{{ route('cart.coupon.store') }}"
+    data-wishlist-url="{{ route('account.wishlist.toggle', ['product' => '__SLUG__']) }}"
+    data-ai-url="{{ route('ai.chat') }}"
+    data-authenticated="{{ auth()->check() ? 'true' : 'false' }}"
 >
 
     @include('partials.header')

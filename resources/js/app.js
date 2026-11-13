@@ -68,19 +68,46 @@ function setCartCount(count) {
     badge.classList.add('animate-pop');
 }
 
-function bumpCount(key) {
-    if (key === 'cart') return;
+function setWishlistCount(count) {
+    state.wishlist = Number(count) || 0;
 
-    const badge = $(`[data-count="${key}"]`);
+    const badge = $('[data-count="wishlist"]');
     if (!badge) return;
 
-    const next = ++state.wishlist;
-    badge.textContent = next;
-    badge.hidden = false;
+    badge.textContent = state.wishlist;
+    badge.hidden = state.wishlist < 1;
     badge.classList.remove('animate-pop');
     void badge.offsetWidth;
     badge.classList.add('animate-pop');
 }
+
+/* ---------- Search & Natural Language ---------- */
+const isNaturalLanguageQuery = (query) => {
+    const text = (query || '').trim().toLowerCase();
+    if (!text) return false;
+    const patterns = [
+        /\b(?:under|below|less than|up ?to|budget|max|within|above|over|more than)\s*৳?\s*\d+/i,
+        /\b(?:gift|present)\b/i,
+        /\b(?:for my|for him|for her|for brother|for sister|for friend)\b/i,
+        /\b(?:outfit|casual event|party|wedding|office wear)\b/i,
+        /\b(?:find me|show me|recommend|what to|suggest|help me|tell me|looking for)\b/i,
+        /\b(?:cheap|cheaper|affordable)\b/i,
+        /\?/,
+    ];
+    return patterns.some((p) => p.test(text));
+};
+
+const handleSearchSubmit = (e) => {
+    const form = e.target;
+    const input = $('input[type="search"]', form);
+    const val = input?.value.trim() || '';
+    if (isNaturalLanguageQuery(val)) {
+        e.preventDefault();
+        $('[data-search-panel]')?.classList.add('hidden');
+        $('[data-mobile-search]')?.classList.add('hidden');
+        openAI(val, null, { surface: 'search' });
+    }
+};
 
 /* ---------- Search ---------- */
 const bindSearch = () => {
@@ -88,6 +115,9 @@ const bindSearch = () => {
     const input = $('[data-search-input]');
     const panel = $('[data-search-panel]');
     if (!wrapper || !input || !panel) return;
+
+    const form = $('form', wrapper);
+    form?.addEventListener('submit', handleSearchSubmit);
 
     const show = () => panel.classList.remove('hidden');
     const hide = () => panel.classList.add('hidden');
@@ -110,6 +140,10 @@ const bindMobileSearch = () => {
     const openBtn = $$('[data-search-open]');
     const input = $('[data-search-input-mobile]');
     if (!overlay) return;
+
+    const form = $('form', overlay);
+    form?.addEventListener('submit', handleSearchSubmit);
+
     const open = () => { overlay.classList.remove('hidden'); input?.focus(); };
     const close = () => { overlay.classList.add('hidden'); input && (input.value = ''); };
     openBtn.forEach((b) => b.addEventListener('click', open));
@@ -138,25 +172,67 @@ const bindPromptButtons = () => {
         });
     });
     $$('[data-ai-prompt]').forEach((b) => {
-        b.addEventListener('click', () => openAI(b.dataset.aiPrompt));
+        b.addEventListener('click', () => openAI(b.dataset.aiPrompt, b.dataset.aiProduct || null));
     });
 };
 
 /* ---------- Wishlist ---------- */
+const wishlistUrl = (slug) => (document.body.dataset.wishlistUrl || '').replace('__SLUG__', slug);
+
+const paintWishlistButton = (btn, active) => {
+    const svg = btn.querySelector('svg');
+
+    btn.dataset.wishlisted = String(active);
+    btn.classList.toggle('text-error-600', active);
+    btn.classList.toggle('bg-white', active);
+    btn.classList.toggle('bg-white/80', !active);
+    btn.classList.toggle('bg-white/90', !active);
+    btn.setAttribute('aria-label', active ? 'Remove from wishlist' : 'Add to wishlist');
+
+    if (svg) {
+        svg.style.fill = active ? 'currentColor' : 'transparent';
+        svg.style.stroke = active ? 'none' : 'currentColor';
+    }
+};
+
+const syncWishlistButtons = (slug, active) => {
+    $$(`[data-wishlist-product="${slug}"]`).forEach((btn) => paintWishlistButton(btn, active));
+};
+
 const bindWishlist = () => {
     $$('[data-wishlist]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-            const svg = btn.querySelector('svg');
-            const active = btn.dataset.wishlisted === 'true';
-            btn.dataset.wishlisted = String(!active);
-            btn.classList.toggle('text-error-600', !active);
-            btn.classList.toggle('bg-white/80', !active);
-            if (svg) {
-                svg.style.fill = active ? 'transparent' : 'currentColor';
-                svg.style.stroke = active ? 'currentColor' : 'none';
+        btn.addEventListener('click', async () => {
+            const slug = btn.dataset.wishlistProduct;
+            if (!slug) return;
+
+            if (document.body.dataset.authenticated !== 'true') {
+                toast('Sign in to save items to your wishlist', 'heart');
+                return;
             }
-            bumpCount('wishlist');
-            toast(!active ? 'Added to wishlist' : 'Removed from wishlist', 'heart');
+
+            const active = btn.dataset.wishlisted === 'true';
+            btn.disabled = true;
+
+            try {
+                const data = await api(wishlistUrl(slug), { method: 'POST' });
+
+                syncWishlistButtons(slug, data.wishlisted);
+                setWishlistCount(data.count);
+
+                if (!data.wishlisted) {
+                    const card = btn.closest('[data-wishlist-card]');
+                    if (card) {
+                        card.remove();
+                        if (!$('[data-wishlist-card]')) window.location.reload();
+                    }
+                }
+
+                toast(data.wishlisted ? 'Added to wishlist' : 'Removed from wishlist', 'heart');
+            } catch (error) {
+                toast(error.message, 'heart');
+            } finally {
+                btn.disabled = false;
+            }
         });
     });
 };
@@ -287,14 +363,36 @@ const bindQuickView = () => {
 };
 
 /* ---------- AI sheet ---------- */
-const openAI = (prompt = '') => {
+let currentAiProduct = null;
+let currentAiSurface = 'assistant';
+
+const aiChatUrl = () => document.body.dataset.aiUrl || '/ai/chat';
+
+const openAI = (prompt = '', productSlug = null, options = {}) => {
     const sheet = $('[data-ai-sheet]');
     if (!sheet) return;
+
+    if (productSlug !== null) {
+        currentAiProduct = productSlug;
+    }
+    currentAiSurface = options.surface || (currentAiProduct ? 'product' : 'assistant');
+
     sheet.classList.remove('hidden');
     requestAnimationFrame(() => {
         $('[data-ai-backdrop]').style.opacity = '1';
     });
-    if (prompt) askAI(prompt);
+
+    if (prompt) {
+        askAI(prompt, { surface: currentAiSurface, product: currentAiProduct });
+    } else if (currentAiProduct) {
+        const messages = $('[data-ai-messages]');
+        if (messages && messages.children.length <= 1) {
+            const first = messages.firstElementChild;
+            if (first) {
+                first.textContent = "Hi! I'm BitMart AI. Ask me anything about this product (fit, sizing, fabric, or shipping), or try a question below.";
+            }
+        }
+    }
 };
 
 const closeAI = () => {
@@ -303,16 +401,24 @@ const closeAI = () => {
     $('[data-ai-backdrop]').style.opacity = '0';
     setTimeout(() => {
         sheet.classList.add('hidden');
-        $('[data-ai-messages]').innerHTML = `
-            <div class="max-w-[85%] rounded-2xl rounded-bl-md bg-neutral-100 px-3.5 py-2.5 text-sm text-neutral-700">
-                Hi! I'm BitMart AI. Tell me what you're looking for — try a suggestion below.
-            </div>`;
+        currentAiProduct = null;
+        currentAiSurface = 'assistant';
+        const messages = $('[data-ai-messages]');
+        if (messages) {
+            messages.innerHTML = `
+                <div class="max-w-[85%] rounded-2xl rounded-bl-md bg-neutral-100 px-3.5 py-2.5 text-sm text-neutral-700">
+                    Hi! I'm BitMart AI. Tell me what you're looking for — try a suggestion below.
+                </div>`;
+        }
     }, 200);
 };
 
-async function askAI(prompt) {
+async function askAI(prompt, options = {}) {
     const messages = $('[data-ai-messages]');
     if (!messages) return;
+
+    const surface = options.surface || currentAiSurface || 'assistant';
+    const product = options.product !== undefined ? options.product : currentAiProduct;
 
     const userEl = document.createElement('div');
     userEl.className = 'ml-auto max-w-[85%] rounded-2xl rounded-br-md bg-ai-600 px-3.5 py-2.5 text-sm font-medium text-white';
@@ -327,82 +433,130 @@ async function askAI(prompt) {
     messages.appendChild(loadEl);
     messages.parentElement.scrollTop = 9999;
 
-    const replies = {
-        tshirt: {
-            match: /t-?shirt|black/i,
-            text: 'For a black T-shirt under ৳1,500, check our bestsellers:',
-            items: [['Premium Cotton T-Shirt', '৳890'], ['Daily Cotton Tee', '৳690']],
-        },
-        office: {
-            match: /office/i,
-            text: 'For summer office wear, these breathable shirts stand out:',
-            items: [["Men's Casual Shirt", '৳1,290'], ['Linen Blend Shirt', '৳1,690']],
-        },
-        giftbro: {
-            match: /gift.*brother|gift for my/i,
-            text: 'For a gift under ৳2,000, shoppers often pick these:',
-            items: [['Sports Watch', '৳1,950'], ['Men\'s Casual Shirt', '৳1,290']],
-        },
-        sneaker: {
-            match: /sneaker|shoes/i,
-            text: 'Popular sneakers right now on BitMart:',
-            items: [['Casual Sneakers', '৳2,350'], ['Running Shoes', '৳2,150']],
-        },
-        under: {
-            match: /under ৳|under 1,?500|under 2,?000/i,
-            text: 'Great picks under your budget:',
-            items: [['Premium Cotton T-Shirt', '৳890'], ['Women\'s Kurti', '৳1,490']],
-        },
-        gift: {
-            match: /gift/i,
-            text: 'Here are thoughtful gift ideas shoppers love:',
-            items: [['Sports Watch', '৳2,950'], ['Canvas Backpack', '৳1,650']],
-        },
-        outfit: {
-            match: /outfit|casual event/i,
-            text: 'A relaxed casual outfit, all under ৳3,000:',
-            items: [["Men's Casual Shirt", '৳1,290'], ['Casual Sneakers', '৳2,350']],
-        },
-        popular: {
-            match: /popular/i,
-            text: 'Here’s what\'s trending with shoppers this week:',
-            items: [['Premium Cotton T-Shirt', '৳890'], ['Panjabi', '৳1,850'], ['Casual Sneakers', '৳2,350']],
-        },
-    };
-    const payload = Object.values(replies).find((r) => r.match.test(prompt));
-    const fallback = {
-        match: /./,
-        text: 'I can help you find products by price, style or occasion. Try asking for something like a gift, an outfit, or a budget.',
-        items: [],
-    };
-
-    setTimeout(() => {
-        loadEl.remove();
-        const reply = payload || fallback;
-
-        const replyEl = document.createElement('div');
-        replyEl.className = 'max-w-[85%] space-y-2.5 rounded-2xl rounded-bl-md bg-ai-50 px-3.5 py-3 animate-fade-in-up';
-        const title = document.createElement('p');
-        title.className = 'text-sm text-ai-800';
-        title.textContent = reply.text;
-        replyEl.appendChild(title);
-
-        reply.items.forEach(([name, price]) => {
-            const row = document.createElement('button');
-            row.type = 'button';
-            row.className = 'flex w-full items-center justify-between gap-2 rounded-lg bg-white px-3 py-2 text-left text-sm font-medium text-neutral-800 transition hover:bg-ai-100 hover:text-ai-800';
-            row.innerHTML = `<span class="line-clamp-1">${name}</span><span class="shrink-0 font-bold">${price}</span>`;
-            row.addEventListener('click', () => toast(`${name} added to cart`));
-            replyEl.appendChild(row);
+    try {
+        const data = await api(aiChatUrl(), {
+            method: 'POST',
+            body: {
+                message: prompt,
+                surface,
+                product: product || null,
+            },
         });
 
+        loadEl.remove();
+
+        const replyEl = document.createElement('div');
+        replyEl.className = 'max-w-[90%] space-y-2.5 rounded-2xl rounded-bl-md bg-ai-50 p-3.5 animate-fade-in-up border border-ai-100';
+
+        const textEl = document.createElement('p');
+        textEl.className = 'text-sm leading-relaxed text-neutral-800';
+        textEl.textContent = data.reply;
+        replyEl.appendChild(textEl);
+
+        if (Array.isArray(data.products) && data.products.length > 0) {
+            const listEl = document.createElement('div');
+            listEl.className = 'space-y-2 pt-1';
+
+            data.products.forEach((prod) => {
+                const card = document.createElement('div');
+                card.className = 'flex items-center justify-between gap-3 rounded-xl bg-white p-2.5 border border-neutral-200/80 transition hover:border-ai-300 hover:shadow-xs';
+
+                const link = document.createElement('a');
+                link.href = `/products/${encodeURIComponent(prod.slug)}`;
+                link.className = 'flex min-w-0 flex-1 items-center gap-2.5 text-left group';
+
+                const thumb = document.createElement('span');
+                thumb.className = 'flex size-9 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-600 group-hover:bg-ai-100 group-hover:text-ai-700 transition';
+                thumb.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="size-4.5"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>`;
+                link.appendChild(thumb);
+
+                const info = document.createElement('div');
+                info.className = 'min-w-0 flex-1';
+
+                const name = document.createElement('p');
+                name.className = 'truncate text-xs font-semibold text-neutral-900 group-hover:text-ai-700 transition';
+                name.textContent = prod.name;
+                info.appendChild(name);
+
+                const priceRow = document.createElement('p');
+                priceRow.className = 'text-xs font-bold text-neutral-900';
+                const formattedPrice = `৳${Number(prod.price).toLocaleString('en-US')}`;
+                if (prod.originalPrice && prod.originalPrice > prod.price) {
+                    const formattedOriginal = `৳${Number(prod.originalPrice).toLocaleString('en-US')}`;
+                    priceRow.innerHTML = `${formattedPrice} <span class="font-normal text-neutral-400 line-through">${formattedOriginal}</span>`;
+                } else {
+                    priceRow.textContent = formattedPrice;
+                }
+                info.appendChild(priceRow);
+
+                link.appendChild(info);
+                card.appendChild(link);
+
+                if (prod.available) {
+                    const addBtn = document.createElement('button');
+                    addBtn.type = 'button';
+                    addBtn.className = 'inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-700 transition hover:bg-primary-600 hover:text-white';
+                    addBtn.setAttribute('aria-label', `Add ${prod.name} to cart`);
+                    addBtn.title = 'Add to cart';
+                    addBtn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="size-4"><path d="M5 12h14"/><path d="M12 5v14"/></svg>`;
+                    addBtn.addEventListener('click', async (e) => {
+                        e.stopPropagation();
+                        try {
+                            const res = await api(cartStoreUrl(), {
+                                method: 'POST',
+                                body: { product: prod.slug, quantity: 1 },
+                            });
+                            updateCounters({ cart: res.count });
+                            toast(`${prod.name} added to cart`);
+                        } catch (err) {
+                            toast(err.message || 'Could not add to cart');
+                        }
+                    });
+                    card.appendChild(addBtn);
+                }
+
+                listEl.appendChild(card);
+            });
+
+            replyEl.appendChild(listEl);
+        }
+
         messages.appendChild(replyEl);
+
+        if (Array.isArray(data.suggestions) && data.suggestions.length > 0) {
+            const suggestionsContainer = $('[data-ai-suggestions]');
+            if (suggestionsContainer) {
+                suggestionsContainer.innerHTML = '';
+                data.suggestions.forEach((chip) => {
+                    const chipBtn = document.createElement('button');
+                    chipBtn.type = 'button';
+                    chipBtn.className = 'rounded-full border border-ai-200 bg-ai-50 px-3 py-1.5 text-xs font-medium text-ai-700 transition hover:bg-ai-100';
+                    chipBtn.textContent = chip;
+                    chipBtn.addEventListener('click', () => askAI(chip));
+                    suggestionsContainer.appendChild(chipBtn);
+                });
+            }
+        }
+
         messages.parentElement.scrollTop = 9999;
-    }, 900);
-};
+    } catch (err) {
+        loadEl.remove();
+
+        const errorEl = document.createElement('div');
+        errorEl.className = 'max-w-[85%] rounded-2xl rounded-bl-md bg-neutral-100 px-3.5 py-2.5 text-sm text-neutral-700';
+        const msg = err.message || '';
+        errorEl.textContent = msg.includes('429') || msg.toLowerCase().includes('too many')
+            ? 'You have sent quite a few messages! Please take a quick breath and try again in a minute.'
+            : 'BitMart AI is temporarily unavailable. You can browse our categories or use the search bar above.';
+        messages.appendChild(errorEl);
+        messages.parentElement.scrollTop = 9999;
+    }
+}
 
 const bindAI = () => {
-    $$('[data-ai-trigger]').forEach((b) => b.addEventListener('click', () => openAI()));
+    $$('[data-ai-trigger]').forEach((b) => {
+        b.addEventListener('click', () => openAI('', b.dataset.aiProduct || null));
+    });
     $('[data-ai-close]')?.addEventListener('click', closeAI);
     $('[data-ai-backdrop]')?.addEventListener('click', closeAI);
 
@@ -421,7 +575,9 @@ const bindAI = () => {
             submit();
         }
     });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('[data-ai-sheet]').classList.contains('hidden')) closeAI(); });
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !$('[data-ai-sheet]').classList.contains('hidden')) closeAI();
+    });
 };
 
 /* ---------- Skeleton reveal ---------- */
@@ -885,10 +1041,12 @@ const bindCheckout = () => {
                 return;
             }
 
-            const successUrl = btn.dataset.successUrl;
-            if (successUrl) {
-                window.location.href = successUrl;
-            }
+            $$('[data-place-order]').forEach((button) => {
+                button.disabled = true;
+                button.setAttribute('aria-busy', 'true');
+            });
+
+            form.submit();
         });
     });
 

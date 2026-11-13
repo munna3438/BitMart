@@ -109,10 +109,10 @@
             {{-- Right actions --}}
             <div class="ml-auto flex items-center gap-0.5 md:gap-1">
 
-                <button type="button" data-wishlist-nav class="{{ $iconBtn }}" aria-label="Wishlist">
+                <a href="{{ auth()->check() ? route('account.wishlist.index') : route('login') }}" data-wishlist-nav class="{{ $iconBtn }}" aria-label="Wishlist">
                     <x-icon name="heart" class="size-5.5" />
-                    <span class="{{ $pill }}" data-count="wishlist" hidden>0</span>
-                </button>
+                    <span class="{{ $pill }}" data-count="wishlist" @if (! $layoutWishlistCount) hidden @endif>{{ $layoutWishlistCount }}</span>
+                </a>
 
                 <a href="{{ route('cart.index') }}" data-cart-nav class="{{ $iconBtn }}" aria-label="Shopping cart">
                     <x-icon name="cart" class="size-5.5" />
@@ -135,6 +135,7 @@
                     <div class="invisible absolute right-0 top-full z-50 w-56 origin-top scale-95 rounded-xl border bg-white p-2 opacity-0 shadow-lg transition-all duration-150 group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:scale-100 group-hover:opacity-100">
                         @auth
                             <a href="{{ route('account.index') }}" class="block rounded-lg px-3 py-2.5 text-sm font-medium text-neutral-700 transition hover:bg-neutral-100">My account</a>
+                            <a href="{{ route('account.wishlist.index') }}" class="block rounded-lg px-3 py-2.5 text-sm font-medium text-neutral-700 transition hover:bg-neutral-100">Wishlist</a>
                             <a href="{{ route('account.addresses.index') }}" class="block rounded-lg px-3 py-2.5 text-sm font-medium text-neutral-700 transition hover:bg-neutral-100">Addresses</a>
                             <a href="{{ route('account.profile.edit') }}" class="block rounded-lg px-3 py-2.5 text-sm font-medium text-neutral-700 transition hover:bg-neutral-100">Profile</a>
                             <div class="my-2 h-px bg-neutral-100"></div>

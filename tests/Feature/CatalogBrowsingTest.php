@@ -1,6 +1,8 @@
 <?php
 
 use App\Models\Product;
+use App\Models\Review;
+use App\Services\Reviews\ReviewService;
 
 beforeEach(function () {
     $this->seed();
@@ -23,6 +25,12 @@ test('the catalog page lists products and supports search', function () {
 
 test('the catalog filters products by category brand price rating and stock', function () {
     $product = Product::where('slug', 'womens-kurti')->firstOrFail();
+
+    Review::factory()->approved()->create([
+        'product_id' => $product->id,
+        'rating' => 5,
+    ]);
+    app(ReviewService::class)->recalculate($product);
 
     $response = $this->get(route('products.index', [
         'category' => $product->category->slug,

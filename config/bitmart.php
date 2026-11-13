@@ -44,8 +44,29 @@ return [
         ],
     ],
 
+    'notifications' => [
+        'admin_email' => env('BITMART_ADMIN_EMAIL', env('ADMIN_EMAIL', 'admin@bitmart.test')),
+        'mail' => (bool) env('BITMART_NOTIFY_MAIL', true),
+        'sms' => [
+            'enabled' => (bool) env('BITMART_NOTIFY_SMS', false),
+            'driver' => env('BITMART_SMS_DRIVER', 'log'),
+            'from' => env('BITMART_SMS_FROM', 'BitMart'),
+            'endpoint' => env('BITMART_SMS_ENDPOINT'),
+            'api_key' => env('BITMART_SMS_API_KEY'),
+        ],
+    ],
+
     'ai' => [
-        'enabled' => (bool) env('BITMART_AI_ENABLED', false),
+        'enabled' => (bool) env('BITMART_AI_ENABLED', true),
+        'provider' => env('BITMART_AI_PROVIDER', 'null'),
+        'model' => env('BITMART_AI_MODEL'),
+        'api_key' => env('BITMART_AI_API_KEY'),
+        'base_url' => env('BITMART_AI_BASE_URL'),
+        'max_tokens' => (int) env('BITMART_AI_MAX_TOKENS', 400),
+        'timeout' => (int) env('BITMART_AI_TIMEOUT', 15),
+        'max_products' => (int) env('BITMART_AI_MAX_PRODUCTS', 4),
+        'history_turns' => (int) env('BITMART_AI_HISTORY_TURNS', 6),
+        'rate_limit' => (int) env('BITMART_AI_RATE_LIMIT', 20),
     ],
 
 ];
