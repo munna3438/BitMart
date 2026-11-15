@@ -20,6 +20,7 @@ Route::middleware(['auth', 'admin'])
         Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
         Route::get('/orders/{order:number}', [OrderController::class, 'show'])->name('orders.show');
         Route::patch('/orders/{order:number}/status', [OrderController::class, 'updateStatus'])->name('orders.status');
+        Route::patch('/orders/{order:number}/payment-status', [OrderController::class, 'updatePaymentStatus'])->name('orders.payment_status');
 
         Route::get('/customers', [CustomerController::class, 'index'])->name('customers.index');
         Route::get('/customers/{customer}', [CustomerController::class, 'show'])->name('customers.show');

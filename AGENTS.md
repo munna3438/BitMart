@@ -483,6 +483,7 @@ ddev artisan route:list
   to call `/ai/chat`, rendering real DB product cards with direct PDP links and inline add-to-cart,
   smart search natural-language query routing, and PDP Q&A product context. Feature & unit test suite
   added (`AiChatTest`, `IntentParserTest`, `CatalogSearchToolTest`, `ConversationStoreTest`).
+- **2026-11-15** — Added automatic Cash On Delivery (COD) payment status resolution on delivery: when an order moves to `OrderStatus::Delivered` via `OrderLifecycleService`, `payment_status` is automatically marked as `Paid` with timestamps on `payments`. Added admin manual payment status update endpoint (`PATCH /admin/orders/{order:number}/payment-status`) and interactive payment management in `admin/orders/show.blade.php`. All 114 tests green.
 - **2026-11-14** — Phase 12 complete: `SetSecurityHeaders` middleware attached to web group
   (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `X-XSS-Protection`), production
   caching verified (`config:cache`, `route:cache`, `view:cache`), database indexing and schema verified

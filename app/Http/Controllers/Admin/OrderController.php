@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Enums\OrderStatus;
+use App\Enums\PaymentMethod;
+use App\Enums\PaymentStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\OrderIndexRequest;
 use App\Http\Requests\Admin\UpdateOrderStatusRequest;
@@ -10,6 +12,10 @@ use App\Models\Order;
 use App\Services\Orders\OrderLifecycleService;
 use App\Support\OrderPresenter;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -78,5 +84,54 @@ class OrderController extends Controller
         }
 
         return back()->with('status', "Order {$order->number} marked {$status->label()}.");
+    }
+
+    public function updatePaymentStatus(
+        Request $request,
+        Order $order,
+    ): RedirectResponse {
+        $data = $request->validate([
+            'payment_status' => ['required', 'string', Rule::enum(PaymentStatus::class)],
+            'note' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $status = PaymentStatus::from($data['payment_status']);
+
+        DB::transaction(function () use ($order, $status, $data, $request): void {
+            $order->update(['payment_status' => $status]);
+
+            $payments = $order->payments();
+            if ($payments->exists()) {
+                $payments->update([
+                    'status' => $status,
+                    'paid_at' => $status === PaymentStatus::Paid ? now() : null,
+                    'failed_at' => $status === PaymentStatus::Failed ? now() : null,
+                ]);
+            } else {
+                $order->payments()->create([
+                    'method' => $order->payment_method ?? PaymentMethod::Cod,
+                    'gateway' => null,
+                    'status' => $status,
+                    'amount' => $order->total,
+                    'currency' => $order->currency,
+                    'transaction_id' => 'BM'.now()->format('ymdHis').strtoupper(Str::random(8)),
+                    'paid_at' => $status === PaymentStatus::Paid ? now() : null,
+                    'failed_at' => $status === PaymentStatus::Failed ? now() : null,
+                ]);
+            }
+
+            $note = "Payment status updated to {$status->label()} by admin (".($request->user()?->name ?? 'Admin').').';
+            if (! empty($data['note'])) {
+                $note .= ' Note: '.$data['note'];
+            }
+
+            $order->statusHistories()->create([
+                'status' => $order->status,
+                'note' => $note,
+                'user_id' => $request->user()?->id,
+            ]);
+        });
+
+        return back()->with('status', "Payment status for order {$order->number} updated to {$status->label()}.");
     }
 }

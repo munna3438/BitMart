@@ -2,6 +2,7 @@
 
 use App\Enums\CouponType;
 use App\Enums\OrderStatus;
+use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Enums\ReviewStatus;
 use App\Models\Brand;
@@ -72,6 +73,48 @@ test('invalid order transitions are rejected', function () {
         ->assertSessionHasErrors();
 
     expect($order->refresh()->status)->toBe(OrderStatus::Pending);
+});
+
+test('an admin can update order payment status manually', function () {
+    $order = Order::factory()->create(['payment_status' => PaymentStatus::Pending]);
+
+    $this->actingAs($this->admin)
+        ->patch(route('admin.orders.payment_status', $order->number), [
+            'payment_status' => 'paid',
+            'note' => 'Received via cash hand-over',
+        ])
+        ->assertRedirect();
+
+    expect($order->refresh()->payment_status)->toBe(PaymentStatus::Paid);
+
+    $payment = $order->payments()->first();
+    expect($payment->status)->toBe(PaymentStatus::Paid)
+        ->and($payment->paid_at)->not->toBeNull();
+
+    $this->assertDatabaseHas('order_status_histories', [
+        'order_id' => $order->id,
+        'user_id' => $this->admin->id,
+    ]);
+});
+
+test('transitioning a cod order to delivered via admin marks payment as paid', function () {
+    $order = Order::factory()->create([
+        'status' => OrderStatus::Shipped,
+        'payment_status' => PaymentStatus::Pending,
+        'payment_method' => PaymentMethod::Cod,
+    ]);
+
+    $this->actingAs($this->admin)
+        ->patch(route('admin.orders.status', $order->number), ['status' => 'delivered'])
+        ->assertRedirect();
+
+    $order->refresh();
+    expect($order->status)->toBe(OrderStatus::Delivered)
+        ->and($order->payment_status)->toBe(PaymentStatus::Paid);
+
+    $payment = $order->payments()->latest()->first();
+    expect($payment->status)->toBe(PaymentStatus::Paid)
+        ->and($payment->paid_at)->not->toBeNull();
 });
 
 test('an admin can create, update and archive a product', function () {

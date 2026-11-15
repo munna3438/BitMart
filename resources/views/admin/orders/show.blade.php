@@ -113,10 +113,47 @@
                 <p class="mt-1 text-xs text-neutral-500">{{ $detail['address']['line'] }}</p>
                 <p class="text-xs text-neutral-500">{{ $detail['address']['area'] }}</p>
 
-                <h3 class="mt-5 text-xs font-semibold uppercase tracking-wide text-neutral-400">Payment</h3>
-                <p class="mt-2 text-sm text-neutral-700">{{ $detail['paymentMethod'] }} · {{ $detail['paymentStatus'] }}</p>
+                <div class="mt-5 flex items-center justify-between border-t border-neutral-100 pt-4">
+                    <h3 class="text-xs font-semibold uppercase tracking-wide text-neutral-400">Payment</h3>
+                    <span @class([
+                        'inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold',
+                        'bg-success-50 text-success-700' => $order->payment_status === \App\Enums\PaymentStatus::Paid,
+                        'bg-warning-50 text-warning-700' => $order->payment_status === \App\Enums\PaymentStatus::Pending,
+                        'bg-error-50 text-error-700' => in_array($order->payment_status, [\App\Enums\PaymentStatus::Failed, \App\Enums\PaymentStatus::Cancelled], true),
+                        'bg-neutral-100 text-neutral-600' => $order->payment_status === \App\Enums\PaymentStatus::Refunded,
+                    ])>
+                        {{ $order->payment_status->label() }}
+                    </span>
+                </div>
+                <p class="mt-2 text-sm text-neutral-700">Method: {{ $detail['paymentMethod'] }}</p>
+                @if ($latestPayment = $order->payments->last())
+                    @if ($latestPayment->paid_at)
+                        <p class="mt-0.5 text-xs text-neutral-500">Paid at: {{ $latestPayment->paid_at->format('j M Y, g:i A') }}</p>
+                    @endif
+                    @if ($latestPayment->transaction_id)
+                        <p class="mt-0.5 text-xs font-mono text-neutral-400">Trx: {{ $latestPayment->transaction_id }}</p>
+                    @endif
+                @endif
+
+                <form method="POST" action="{{ route('admin.orders.payment_status', $order->number) }}" class="mt-3 space-y-2 border-t border-neutral-100 pt-3">
+                    @csrf
+                    @method('PATCH')
+                    <label for="payment_status" class="block text-xs font-semibold text-neutral-700">Update payment status</label>
+                    <div class="flex items-center gap-2">
+                        <select id="payment_status" name="payment_status" class="h-9 flex-1 rounded-md border border-neutral-300 bg-white px-2.5 text-xs text-neutral-800">
+                            @foreach (\App\Enums\PaymentStatus::cases() as $ps)
+                                <option value="{{ $ps->value }}" @selected($order->payment_status === $ps)>{{ $ps->label() }}</option>
+                            @endforeach
+                        </select>
+                        <button type="submit" class="inline-flex h-9 items-center rounded-md border border-neutral-300 bg-neutral-50 px-3 text-xs font-semibold text-neutral-700 transition hover:bg-neutral-100">Save</button>
+                    </div>
+                </form>
+
                 @if ($detail['carrier'] || $detail['trackingNumber'])
-                    <p class="mt-2 text-xs text-neutral-500">{{ $detail['carrier'] }} {{ $detail['trackingNumber'] }}</p>
+                    <div class="mt-4 border-t border-neutral-100 pt-3">
+                        <h3 class="text-xs font-semibold uppercase tracking-wide text-neutral-400">Shipping</h3>
+                        <p class="mt-1 text-xs text-neutral-600">{{ $detail['carrier'] }} {{ $detail['trackingNumber'] }}</p>
+                    </div>
                 @endif
             </section>
 

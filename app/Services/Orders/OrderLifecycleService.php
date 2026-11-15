@@ -3,12 +3,14 @@
 namespace App\Services\Orders;
 
 use App\Enums\OrderStatus;
+use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Models\Order;
 use App\Models\User;
 use App\Services\Inventory\InventoryService;
 use App\Services\Notifications\OrderNotifier;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 final class OrderLifecycleService
@@ -49,6 +51,37 @@ final class OrderLifecycleService
 
             if ($status === OrderStatus::Cancelled && ! $order->isPaid()) {
                 $payment['payment_status'] = PaymentStatus::Cancelled;
+                $order->payments()
+                    ->where('status', PaymentStatus::Pending)
+                    ->update(['status' => PaymentStatus::Cancelled]);
+            }
+
+            if ($status === OrderStatus::Delivered && $order->isCod() && ! $order->isPaid()) {
+                $payment['payment_status'] = PaymentStatus::Paid;
+
+                $pendingPayments = $order->payments()
+                    ->where('status', '!=', PaymentStatus::Paid)
+                    ->get();
+
+                if ($pendingPayments->isNotEmpty()) {
+                    $order->payments()
+                        ->where('status', '!=', PaymentStatus::Paid)
+                        ->update([
+                            'status' => PaymentStatus::Paid,
+                            'paid_at' => now(),
+                            'failed_at' => null,
+                        ]);
+                } else {
+                    $order->payments()->create([
+                        'method' => $order->payment_method ?? PaymentMethod::Cod,
+                        'gateway' => null,
+                        'status' => PaymentStatus::Paid,
+                        'amount' => $order->total,
+                        'currency' => $order->currency,
+                        'transaction_id' => 'BM'.now()->format('ymdHis').strtoupper(Str::random(8)),
+                        'paid_at' => now(),
+                    ]);
+                }
             }
 
             $order->update([

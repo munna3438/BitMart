@@ -158,3 +158,28 @@ test('a restocked order records no restore movements for orders without items', 
     expect(StockMovement::where('order_id', $order->id)->count())->toBe(0)
         ->and($order->refresh()->status)->toBe(OrderStatus::Cancelled);
 });
+
+test('a cod order automatically marks payment as paid when delivered', function () {
+    $user = User::factory()->create();
+    $order = placeBitmartCodOrder($this, $user);
+    $lifecycle = app(OrderLifecycleService::class);
+
+    expect($order->status)->toBe(OrderStatus::Pending)
+        ->and($order->payment_status)->toBe(PaymentStatus::Pending)
+        ->and($order->payments()->first()->status)->toBe(PaymentStatus::Pending);
+
+    $lifecycle->confirm($order);
+    $lifecycle->markPacked($order->refresh());
+    $lifecycle->markShipped($order->refresh(), 'Pathao', 'PT-999');
+    $lifecycle->markDelivered($order->refresh());
+
+    $order->refresh();
+
+    expect($order->status)->toBe(OrderStatus::Delivered)
+        ->and($order->delivered_at)->not->toBeNull()
+        ->and($order->payment_status)->toBe(PaymentStatus::Paid);
+
+    $payment = $order->payments()->latest()->first();
+    expect($payment->status)->toBe(PaymentStatus::Paid)
+        ->and($payment->paid_at)->not->toBeNull();
+});
