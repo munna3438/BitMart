@@ -6,12 +6,14 @@ enum PaymentMethod: string
 {
     case Cod = 'cod';
     case Sslcommerz = 'sslcommerz';
+    case Bkash = 'bkash';
 
     public function label(): string
     {
         return match ($this) {
             self::Cod => 'Cash on Delivery',
-            self::Sslcommerz => 'bKash, Nagad or Card',
+            self::Sslcommerz => 'SSLCommerz (Cards & Net Banking)',
+            self::Bkash => 'bKash',
         };
     }
 

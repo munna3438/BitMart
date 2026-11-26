@@ -100,8 +100,8 @@ describing stale behavior.
 
 - Guest checkout with **optional** customer accounts.
 - Admin panel is **custom Blade** (no Filament dependency).
-- Payments: COD first; **SSLCommerz is the only online gateway** (bKash/Nagad/card
-  are reached through SSLCommerz, not direct integrations).
+- Payments: COD, **SSLCommerz** (cards, internet banking, mobile banking), and **bKash Tokenized Payment** (direct bKash PGW with sandbox simulation UI).
+- In-app interactive sandbox payment pages for SSLCommerz and bKash with full test actions (success, failure, cancel).
 - AI features are **Phase 11**; keep the rules-based fallback until then.
 - Single-vendor catalog with size/color variants.
 - Money is **integer taka** (BD prices are whole taka). Format with
@@ -127,16 +127,17 @@ describing stale behavior.
 | 10 | Notifications: email/SMS | Complete (2026-11-14) |
 | 11 | AI shopping layer | Complete (2026-11-14) |
 | 12 | Hardening, performance, deployment | Complete (2026-11-14) |
+| 13 | Advanced dashboard & business reporting | Complete (2026-11-16) |
 
 ## Code map (current)
 
 | Area | Path |
 |---|---|
 | Routes | `routes/web.php`, `routes/admin.php` |
-| Controllers | `app/Http/Controllers/{Home,Product,Category,Cart,CartItem,CartCoupon,Checkout,Order,Payment,Sslcommerz,ProductReview,Wishlist,Ai}Controller.php`; `app/Http/Controllers/Auth/*`; `app/Http/Controllers/Account/*`; `app/Http/Controllers/Admin/{Dashboard,Order,Customer,Product,ProductVariant,Category,Brand,Coupon,Review}Controller.php`; shared `Concerns/AuthorizesOrders.php` |
-| Models | `app/Models/{User,Category,Brand,Product,ProductVariant,ProductImage,Coupon,Cart,CartItem,CouponRedemption,Address,Order,OrderItem,OrderAddress,OrderStatusHistory,Payment,StockMovement,Review,Wishlist}.php` |
+| Controllers | `app/Http/Controllers/{Home,Product,Category,Cart,CartItem,CartCoupon,Checkout,Order,Payment,Sslcommerz,ProductReview,Wishlist,Ai}Controller.php`; `app/Http/Controllers/Auth/*`; `app/Http/Controllers/Account/*`; `app/Http/Controllers/Admin/{Dashboard,Order,Customer,Product,ProductVariant,Category,Brand,Coupon,Review,Analytics,Report}Controller.php`; shared `Concerns/AuthorizesOrders.php` |
+| Models | `app/Models/{User,Branch,Category,Brand,Product,ProductVariant,ProductImage,Coupon,Cart,CartItem,CouponRedemption,Address,Order,OrderItem,OrderAddress,OrderStatusHistory,Payment,StockMovement,Review,Wishlist}.php` |
 | Enums | `app/Enums/{OrderStatus,PaymentStatus,PaymentMethod,DeliveryMethod,StockMovementType,CouponType,ReviewStatus}.php` |
-| Services | `app/Services/Catalog/ProductBrowser.php`; `app/Services/Cart/{CartService,CouponService}.php`; `app/Services/Orders/{OrderService,OrderLifecycleService,OrderNumberGenerator}.php`; `app/Services/Inventory/InventoryService.php`; `app/Services/Payments/{PaymentService,SslcommerzGateway}.php`; `app/Services/Reviews/ReviewService.php`; `app/Services/Wishlist/WishlistService.php`; `app/Services/Notifications/{OrderNotifier,Sms/LogSmsGateway,Sms/HttpSmsGateway}.php`; `app/Services/Ai/{AiShoppingService,ConversationStore,RulesBasedResponder,IntentParser,Providers/NullProvider,Tools/CatalogSearchTool}.php` |
+| Services | `app/Services/Catalog/ProductBrowser.php`; `app/Services/Cart/{CartService,CouponService}.php`; `app/Services/Orders/{OrderService,OrderLifecycleService,OrderNumberGenerator}.php`; `app/Services/Inventory/InventoryService.php`; `app/Services/Payments/{PaymentService,SslcommerzGateway}.php`; `app/Services/Reviews/ReviewService.php`; `app/Services/Wishlist/WishlistService.php`; `app/Services/Notifications/{OrderNotifier,Sms/LogSmsGateway,Sms/HttpSmsGateway}.php`; `app/Services/Ai/{AiShoppingService,ConversationStore,RulesBasedResponder,IntentParser,Providers/NullProvider,Tools/CatalogSearchTool}.php`; `app/Services/Reports/{DashboardMetricsService,BusinessReportService}.php` |
 | Contracts | `app/Contracts/Sms/SmsGateway.php`; `app/Contracts/Ai/AiProvider.php` |
 | Notifications | `app/Notifications/{OrderPlacedNotification,OrderStatusUpdatedNotification,NewOrderPlacedNotification}.php`; channel `app/Notifications/Channels/SmsChannel.php`; contract `app/Contracts/Sms/SmsGateway.php`; `app/Support/Sms/SmsMessage.php` |
 | Requests | `app/Http/Requests/{Catalog,Cart,Checkout,Auth,Account,Review,Admin,Ai}/*.php` |
@@ -145,11 +146,11 @@ describing stale behavior.
 | Support | `app/Support/{Catalog,ProductPresenter,OrderPresenter,Money}.php`; `app/Support/Ai/AiReply.php` |
 | Config | `config/bitmart.php` (`delivery`, `districts`, `order_prefix`, `payments.sslcommerz`, `notifications`, `ai`) |
 | Migrations | `database/migrations/*_create_{categories,brands,products,product_variants,product_images,coupons,carts,cart_items,coupon_redemptions,addresses,orders,order_addresses,order_items,order_status_histories,payments,stock_movements,reviews,wishlists}_table.php`; `*_add_phone_to_users_table.php`; `*_add_is_admin_to_users_table.php` |
-| Seeders | `database/seeders/{DatabaseSeeder,CategorySeeder,BrandSeeder,ProductSeeder,CouponSeeder,AdminUserSeeder}.php` |
-| Factories | `database/factories/{Category,Brand,Product,ProductVariant,ProductImage,Coupon,Cart,CartItem,Address,User,Order,OrderItem,Payment,Review,Wishlist}Factory.php` |
+| Seeders | `database/seeders/{DatabaseSeeder,BranchSeeder,CategorySeeder,BrandSeeder,ProductSeeder,CouponSeeder,AdminUserSeeder}.php` |
+| Factories | `database/factories/{Branch,Category,Brand,Product,ProductVariant,ProductImage,Coupon,Cart,CartItem,Address,User,Order,OrderItem,Payment,Review,Wishlist}Factory.php` |
 | Views | `resources/views/{home,product,cart,checkout}.blade.php`, `resources/views/products/index.blade.php`, `resources/views/categories/index.blade.php`, `resources/views/auth/*`, `resources/views/account/*`, `resources/views/order/*.blade.php`, `resources/views/admin/*`, `resources/views/partials/*`, `resources/views/components/*` |
 | JS | `resources/js/app.js` |
-| Tests | `tests/Feature/{StorefrontPagesTest,CatalogDomainTest,CatalogBrowsingTest,CartTest,AuthAccountTest,CheckoutOrderTest,PaymentTest,OrderLifecycleTest,ReviewTest,WishlistTest,AdminTest,NotificationTest,AiChatTest}.php`, `tests/Unit/MoneyTest.php`, `tests/Unit/Ai/{IntentParserTest,CatalogSearchToolTest,ConversationStoreTest}.php` |
+| Tests | `tests/Feature/{StorefrontPagesTest,CatalogDomainTest,CatalogBrowsingTest,CartTest,AuthAccountTest,CheckoutOrderTest,PaymentTest,OrderLifecycleTest,ReviewTest,WishlistTest,AdminTest,NotificationTest,AiChatTest,BusinessReportingSchemaTest}.php`, `tests/Unit/MoneyTest.php`, `tests/Unit/Ai/{IntentParserTest,CatalogSearchToolTest,ConversationStoreTest}.php` |
 
 **Planned future paths** (create only when the phase starts): `app/Jobs`.
 
@@ -483,6 +484,8 @@ ddev artisan route:list
   to call `/ai/chat`, rendering real DB product cards with direct PDP links and inline add-to-cart,
   smart search natural-language query routing, and PDP Q&A product context. Feature & unit test suite
   added (`AiChatTest`, `IntentParserTest`, `CatalogSearchToolTest`, `ConversationStoreTest`).
+- **2026-11-16** — Phase 13 Complete (Advanced Dashboard & Business Reporting Phases 2, 3, 4): Implemented `DashboardMetricsService` (Quick Summary KPIs, Low Stock alerts, Recent Orders, Sales Trend 30-day timeline, Category Sales pie data, Branch Performance bar data) and `BusinessReportService` (Sales & Revenue with AOV, Profit/Loss Gross Profit breakdown, Dead Stock 6-month analysis, Top Spenders rankings). Created `AnalyticsController` for Chart.js/Recharts API endpoints and `ReportController` with paginated custom Blade views. Added `AdminAnalyticsAndReportsTest` (all 121 tests passing).
+- **2026-11-15** — Phase 13 (Advanced Dashboard & Business Reporting - Phase 1): Created `branches` table, added `cost_price` to `products`, added `discount_amount`, `tax_amount`, and `branch_id` to `orders`, and added `branch_id` to `users`. Created `Branch` model, `BranchFactory`, `BranchSeeder`. Updated `Product`, `Order`, `User` models, fillables, relationships, requests, seeders, and views. Applied migrations via DDEV. Added `BusinessReportingSchemaTest` (all 117 tests passing).
 - **2026-11-15** — Added automatic Cash On Delivery (COD) payment status resolution on delivery: when an order moves to `OrderStatus::Delivered` via `OrderLifecycleService`, `payment_status` is automatically marked as `Paid` with timestamps on `payments`. Added admin manual payment status update endpoint (`PATCH /admin/orders/{order:number}/payment-status`) and interactive payment management in `admin/orders/show.blade.php`. All 114 tests green.
 - **2026-11-14** — Phase 12 complete: `SetSecurityHeaders` middleware attached to web group
   (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `X-XSS-Protection`), production

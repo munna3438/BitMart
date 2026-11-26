@@ -31,6 +31,7 @@ class ProductRequest extends FormRequest
             'description' => ['nullable', 'string', 'max:10000'],
             'price' => ['required', 'integer', 'min:0', 'max:1000000'],
             'compare_at_price' => ['nullable', 'integer', 'min:0', 'max:1000000', 'gt:price'],
+            'cost_price' => ['nullable', 'integer', 'min:0', 'max:1000000'],
             'badge' => ['nullable', 'string', 'max:50'],
             'icon' => ['nullable', 'string', 'max:50'],
             'tint' => ['nullable', 'string', 'max:50'],

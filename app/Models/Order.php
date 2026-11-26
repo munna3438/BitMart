@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 #[Fillable([
     'number',
     'user_id',
+    'branch_id',
     'guest_token',
     'status',
     'payment_status',
@@ -26,6 +27,8 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
     'currency',
     'subtotal',
     'discount',
+    'discount_amount',
+    'tax_amount',
     'delivery_charge',
     'total',
     'coupon_id',
@@ -61,6 +64,8 @@ class Order extends Model
             'delivery_method' => DeliveryMethod::class,
             'subtotal' => 'integer',
             'discount' => 'integer',
+            'discount_amount' => 'integer',
+            'tax_amount' => 'integer',
             'delivery_charge' => 'integer',
             'total' => 'integer',
             'placed_at' => 'datetime',
@@ -76,6 +81,11 @@ class Order extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function branch(): BelongsTo
+    {
+        return $this->belongsTo(Branch::class);
     }
 
     public function coupon(): BelongsTo

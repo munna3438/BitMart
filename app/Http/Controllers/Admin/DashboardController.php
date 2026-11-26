@@ -2,31 +2,33 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Enums\OrderStatus;
-use App\Enums\PaymentStatus;
 use App\Enums\ReviewStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
-use App\Models\ProductVariant;
 use App\Models\Review;
+use App\Services\Reports\DashboardMetricsService;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
-    public function __invoke(): View
+    public function __invoke(Request $request, DashboardMetricsService $metrics): View
     {
-        $paidToday = Order::query()
-            ->where('payment_status', PaymentStatus::Paid)
-            ->whereDate('placed_at', today())
-            ->sum('total');
+        $summary = $metrics->getQuickSummary($request->boolean('refresh'));
 
         return view('admin.dashboard', [
+            'summary' => $summary,
             'stats' => [
-                'revenueToday' => (int) $paidToday,
-                'ordersToday' => Order::query()->whereDate('placed_at', today())->count(),
-                'pendingOrders' => Order::query()->where('status', OrderStatus::Pending)->count(),
-                'lowStock' => ProductVariant::query()->where('is_active', true)->where('stock', '<=', 5)->count(),
+                'revenueToday' => $summary['kpis']['sales_today'],
+                'ordersToday' => $summary['kpis']['orders_today'],
+                'revenueMonth' => $summary['kpis']['sales_month'],
+                'ordersMonth' => $summary['kpis']['orders_month'],
+                'pendingOrders' => $summary['kpis']['pending_orders'],
+                'processingOrders' => $summary['kpis']['processing_orders'],
+                'estimatedMonthlyProfit' => $summary['kpis']['estimated_monthly_profit'],
+                'lowStock' => count($summary['low_stock_alert']),
             ],
+            'lowStockAlert' => $summary['low_stock_alert'],
             'recentOrders' => Order::query()
                 ->withCount('items')
                 ->latest('id')

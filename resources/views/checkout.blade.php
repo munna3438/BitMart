@@ -172,22 +172,47 @@
                             </span>
                         </label>
 
-                        {{-- Online payment --}}
-                        @if ($onlinePaymentEnabled)
+                        {{-- bKash Direct --}}
+                        @if ($bkashEnabled)
+                            <label class="flex cursor-pointer items-start gap-3 rounded-lg border border-neutral-200 bg-white p-4 transition hover:border-[#D12053]/40 has-[:checked]:border-[#D12053] has-[:checked]:bg-pink-50/30 has-[:checked]:ring-1 has-[:checked]:ring-[#D12053]/20">
+                                <input type="radio" name="payment_method" value="bkash" data-payment-option @checked(old('payment_method') === 'bkash') class="mt-0.5 size-4 shrink-0 accent-[#D12053]">
+                                <span class="flex min-w-0 flex-1 items-start gap-3">
+                                    <span class="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded bg-[#D12053] text-[11px] font-black text-white">b</span>
+                                    <span class="min-w-0 flex-1">
+                                        <span class="flex items-center justify-between gap-3">
+                                            <span class="flex items-center gap-2">
+                                                <span class="text-sm font-semibold text-neutral-900">bKash</span>
+                                                <span class="rounded bg-pink-100 px-1.5 py-0.5 text-[10px] font-bold text-[#D12053]">Instant</span>
+                                            </span>
+                                            <span class="shrink-0 text-sm font-bold tabular-nums text-success-700">৳0 fee</span>
+                                        </span>
+                                        <span class="mt-1 block text-xs text-neutral-500">Fast and secure payment directly with your bKash account.</span>
+                                    </span>
+                                </span>
+                            </label>
+                        @endif
+
+                        {{-- SSLCommerz --}}
+                        @if ($sslcommerzEnabled)
                             <label class="flex cursor-pointer items-start gap-3 rounded-lg border border-neutral-200 bg-white p-4 transition hover:border-neutral-300 has-[:checked]:border-primary-600 has-[:checked]:bg-primary-50/50 has-[:checked]:ring-1 has-[:checked]:ring-primary-600/20">
                                 <input type="radio" name="payment_method" value="sslcommerz" data-payment-option @checked(old('payment_method') === 'sslcommerz') class="mt-0.5 size-4 shrink-0 accent-primary-700">
                                 <span class="flex min-w-0 flex-1 items-start gap-3">
                                     <x-icon name="card" class="mt-0.5 size-4.5 shrink-0 text-primary-700" />
                                     <span class="min-w-0 flex-1">
                                         <span class="flex items-center justify-between gap-3">
-                                            <span class="text-sm font-semibold text-neutral-900">bKash, Nagad or card</span>
+                                            <span class="flex items-center gap-2">
+                                                <span class="text-sm font-semibold text-neutral-900">SSLCommerz</span>
+                                                <span class="rounded bg-neutral-100 px-1.5 py-0.5 text-[10px] font-bold text-neutral-600">Cards · Nagad · Net Banking</span>
+                                            </span>
                                             <span class="shrink-0 rounded-full bg-primary-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary-700">Secure</span>
                                         </span>
-                                        <span class="mt-1 block text-xs text-neutral-500">Pay securely through SSLCommerz. You will be redirected to complete the payment.</span>
+                                        <span class="mt-1 block text-xs text-neutral-500">Pay securely via SSLCommerz gateway with debit/credit cards, mobile banking, or net banking.</span>
                                     </span>
                                 </span>
                             </label>
-                        @else
+                        @endif
+
+                        @if (! $onlinePaymentEnabled)
                             <div class="rounded-lg border border-neutral-200 bg-neutral-50 p-4 opacity-70">
                                 <label class="flex items-start gap-3">
                                     <input type="radio" name="payment_method" value="online" disabled class="mt-0.5 size-4 shrink-0 accent-primary-700">
@@ -195,10 +220,10 @@
                                         <x-icon name="card" class="mt-0.5 size-4.5 shrink-0 text-neutral-500" />
                                         <span class="min-w-0 flex-1">
                                             <span class="flex items-center justify-between gap-3">
-                                                <span class="text-sm font-semibold text-neutral-700">bKash, Nagad or card</span>
+                                                <span class="text-sm font-semibold text-neutral-700">Online payment</span>
                                                 <span class="shrink-0 rounded-full bg-neutral-200 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-neutral-600">Coming soon</span>
                                             </span>
-                                            <span class="mt-1 block text-xs text-neutral-500">Online payment through SSLCommerz will be available soon.</span>
+                                            <span class="mt-1 block text-xs text-neutral-500">Online payment gateway will be available soon.</span>
                                         </span>
                                     </span>
                                 </label>

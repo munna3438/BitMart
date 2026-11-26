@@ -30,6 +30,13 @@
                     @endforeach
                 </div>
 
+                @if (! empty($order['paidPayment']['gatewayTransactionId']))
+                    <div class="mt-4 inline-flex items-center gap-2 rounded-full border border-success-200 bg-success-50/70 px-3.5 py-1 text-xs text-success-800">
+                        <x-icon name="shield-check" class="size-3.5 text-success-700" />
+                        <span>Online transaction verified: <strong class="font-mono font-semibold">{{ $order['paidPayment']['gatewayTransactionId'] }}</strong> ({{ strtoupper($order['paidPayment']['gateway'] ?? 'online') }})</span>
+                    </div>
+                @endif
+
                 <p class="mt-4 font-bengali text-[15px] leading-[1.65] text-neutral-500">অর্ডার নিশ্চিত হয়েছে — ধন্যবাদ!</p>
             </section>
 

@@ -97,7 +97,7 @@
                                         </span>
                                         <span class="min-w-0 flex-1">
                                             <span class="block text-sm font-semibold text-neutral-900">Retry the payment</span>
-                                            <span class="mt-0.5 block text-xs text-neutral-500">Try {{ $order['paymentMethod'] }} again through SSLCommerz.</span>
+                                            <span class="mt-0.5 block text-xs text-neutral-500">Try {{ $order['paymentMethod'] }} again securely.</span>
                                         </span>
                                         <x-icon name="arrow-right" class="mt-1 size-4 shrink-0 text-neutral-400 transition group-hover:translate-x-0.5 group-hover:text-primary-700" />
                                     </button>

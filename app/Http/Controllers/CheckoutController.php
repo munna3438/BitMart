@@ -32,7 +32,9 @@ class CheckoutController extends Controller
             'districts' => config('bitmart.districts', []),
             'deliveryMethods' => $cart->deliveryMethods(),
             'freeDeliveryThreshold' => $summary['freeDeliveryThreshold'],
-            'onlinePaymentEnabled' => (bool) config('bitmart.payments.sslcommerz.enabled'),
+            'onlinePaymentEnabled' => (bool) (config('bitmart.payments.sslcommerz.enabled') || config('bitmart.payments.bkash.enabled')),
+            'sslcommerzEnabled' => (bool) config('bitmart.payments.sslcommerz.enabled'),
+            'bkashEnabled' => (bool) config('bitmart.payments.bkash.enabled'),
         ]);
     }
 
@@ -49,7 +51,7 @@ class CheckoutController extends Controller
             $request->session()->put('orders.'.$order->number, $order->guest_token);
         }
 
-        if ($order->payment_method === PaymentMethod::Sslcommerz) {
+        if ($order->payment_method->isOnline()) {
             try {
                 return redirect()->away($payments->startOnlinePayment($order));
             } catch (RuntimeException $exception) {

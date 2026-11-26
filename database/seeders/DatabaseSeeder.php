@@ -12,11 +12,16 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $this->call([
+            BranchSeeder::class,
             CategorySeeder::class,
             BrandSeeder::class,
             ProductSeeder::class,
             CouponSeeder::class,
             AdminUserSeeder::class,
         ]);
+
+        if (app()->environment('local', 'development')) {
+            $this->call(OrderSeeder::class);
+        }
     }
 }

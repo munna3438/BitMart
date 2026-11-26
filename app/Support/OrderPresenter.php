@@ -55,7 +55,14 @@ final class OrderPresenter
             ],
             'timeline' => self::timeline($order, $paidPayment),
             'canRetryPayment' => $order->canRetryPayment()
-                && (bool) config('bitmart.payments.sslcommerz.enabled'),
+                && (bool) (config('bitmart.payments.sslcommerz.enabled') || config('bitmart.payments.bkash.enabled')),
+            'paidPayment' => $paidPayment ? [
+                'gateway' => $paidPayment->gateway,
+                'method' => $paidPayment->method?->label() ?? $paidPayment->method,
+                'transactionId' => $paidPayment->transaction_id,
+                'gatewayTransactionId' => $paidPayment->gateway_transaction_id,
+                'paidAt' => $paidPayment->paid_at?->format('j F Y, g:i A'),
+            ] : null,
             'canCancel' => $order->canBeCancelled(),
             'note' => $order->note,
             'carrier' => $order->carrier,

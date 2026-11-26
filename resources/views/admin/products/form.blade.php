@@ -46,6 +46,7 @@
                 <x-form-field label="SKU" name="sku" :value="$product->sku" required />
                 <x-form-field label="Badge" name="badge" :value="$product->badge" hint="Optional, e.g. New arrival." />
                 <x-form-field label="Price (৳)" name="price" type="number" :value="$product->price" required inputmode="numeric" />
+                <x-form-field label="Cost price (৳)" name="cost_price" type="number" :value="$product->cost_price" inputmode="numeric" hint="Item cost for profit and business reporting." />
                 <x-form-field label="Compare-at price (৳)" name="compare_at_price" type="number" :value="$product->compare_at_price" inputmode="numeric" hint="Leave blank when not on sale." />
                 <x-form-field label="Delivery days" name="delivery_days" :value="$product->delivery_days" placeholder="1–3 days" />
                 <x-form-field label="Delivery note" name="delivery_note" :value="$product->delivery_note" />

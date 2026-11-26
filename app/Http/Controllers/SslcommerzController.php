@@ -8,11 +8,25 @@ use App\Services\Payments\SslcommerzGateway;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\View\View;
 use RuntimeException;
 
 class SslcommerzController extends Controller
 {
     use AuthorizesOrders;
+
+    public function sandbox(string $tran_id, PaymentService $payments): View
+    {
+        $payment = $payments->findByTransaction($tran_id);
+        abort_unless($payment, 404);
+
+        $order = $payment->order()->with(['items', 'address'])->firstOrFail();
+
+        return view('payments.sslcommerz-sandbox', [
+            'payment' => $payment,
+            'order' => $order,
+        ]);
+    }
 
     public function success(
         Request $request,

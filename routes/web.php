@@ -10,6 +10,7 @@ use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\RegisteredUserController;
+use App\Http\Controllers\BkashController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CartCouponController;
 use App\Http\Controllers\CartItemController;
@@ -53,10 +54,14 @@ Route::get('/orders/{order:number}/success', [OrderController::class, 'success']
 Route::get('/orders/{order:number}/failed', [OrderController::class, 'failed'])->name('order.failed');
 Route::post('/orders/{order:number}/pay', [PaymentController::class, 'retry'])->name('orders.pay');
 
+Route::get('/payments/sslcommerz/sandbox/{tran_id}', [SslcommerzController::class, 'sandbox'])->name('payments.sslcommerz.sandbox');
 Route::post('/payments/sslcommerz/success', [SslcommerzController::class, 'success'])->name('payments.sslcommerz.success');
 Route::post('/payments/sslcommerz/fail', [SslcommerzController::class, 'fail'])->name('payments.sslcommerz.fail');
 Route::post('/payments/sslcommerz/cancel', [SslcommerzController::class, 'cancel'])->name('payments.sslcommerz.cancel');
 Route::post('/payments/sslcommerz/ipn', [SslcommerzController::class, 'ipn'])->name('payments.sslcommerz.ipn');
+
+Route::get('/payments/bkash/sandbox/{tran_id}', [BkashController::class, 'sandbox'])->name('payments.bkash.sandbox');
+Route::match(['get', 'post'], '/payments/bkash/callback', [BkashController::class, 'callback'])->name('payments.bkash.callback');
 
 Route::middleware('guest')->group(function (): void {
     Route::get('/login', [AuthenticatedSessionController::class, 'create'])->name('login');

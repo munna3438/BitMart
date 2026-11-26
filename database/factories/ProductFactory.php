@@ -31,6 +31,7 @@ class ProductFactory extends Factory
             'description' => fake()->paragraph(),
             'price' => $price,
             'compare_at_price' => fake()->boolean(60) ? $price + fake()->numberBetween(100, 1000) : null,
+            'cost_price' => (int) round($price * 0.65),
             'badge' => fake()->optional()->randomElement(['Bestseller', 'Popular', 'New']),
             'icon' => fake()->randomElement(['shirt', 'gem', 'footprints', 'bag', 'watch']),
             'tint' => fake()->randomElement(['primary', 'secondary', 'info', 'neutral']),

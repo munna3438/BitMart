@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\AnalyticsController;
 use App\Http\Controllers\Admin\BrandController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\CouponController;
@@ -8,6 +9,7 @@ use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\OrderController;
 use App\Http\Controllers\Admin\ProductController;
 use App\Http\Controllers\Admin\ProductVariantController;
+use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\ReviewController;
 use Illuminate\Support\Facades\Route;
 
@@ -60,4 +62,20 @@ Route::middleware(['auth', 'admin'])
         Route::patch('/reviews/{review}/approve', [ReviewController::class, 'approve'])->name('reviews.approve');
         Route::patch('/reviews/{review}/reject', [ReviewController::class, 'reject'])->name('reviews.reject');
         Route::delete('/reviews/{review}', [ReviewController::class, 'destroy'])->name('reviews.destroy');
+
+        // Analytics API (Phases 2 & 3)
+        Route::prefix('api/dashboard')->name('api.dashboard.')->group(function (): void {
+            Route::get('/summary', [AnalyticsController::class, 'summary'])->name('summary');
+            Route::get('/charts/sales-trend', [AnalyticsController::class, 'salesTrend'])->name('charts.sales_trend');
+            Route::get('/charts/category-sales', [AnalyticsController::class, 'categorySales'])->name('charts.category_sales');
+            Route::get('/charts/branch-performance', [AnalyticsController::class, 'branchPerformance'])->name('charts.branch_performance');
+        });
+
+        // Advanced Business Reports (Phase 4)
+        Route::prefix('reports')->name('reports.')->group(function (): void {
+            Route::get('/', [ReportController::class, 'salesRevenue'])->name('index');
+            Route::get('/profit-loss', [ReportController::class, 'profitLoss'])->name('profit_loss');
+            Route::get('/dead-stock', [ReportController::class, 'deadStock'])->name('dead_stock');
+            Route::get('/top-spenders', [ReportController::class, 'topSpenders'])->name('top_spenders');
+        });
     });

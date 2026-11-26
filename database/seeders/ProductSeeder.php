@@ -29,6 +29,7 @@ class ProductSeeder extends Seeder
                     'description' => $data['description'],
                     'price' => $data['price'],
                     'compare_at_price' => $data['originalPrice'],
+                    'cost_price' => (int) round($data['price'] * 0.65),
                     'badge' => $data['badge'],
                     'icon' => $data['icon'],
                     'tint' => $data['tint'],

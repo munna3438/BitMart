@@ -23,6 +23,10 @@ class StoreOrderRequest extends FormRequest
             $paymentMethods[] = 'sslcommerz';
         }
 
+        if (config('bitmart.payments.bkash.enabled')) {
+            $paymentMethods[] = 'bkash';
+        }
+
         return [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255'],

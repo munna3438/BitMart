@@ -21,6 +21,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
     'description',
     'price',
     'compare_at_price',
+    'cost_price',
     'badge',
     'icon',
     'tint',
@@ -48,6 +49,7 @@ class Product extends Model
         return [
             'price' => 'integer',
             'compare_at_price' => 'integer',
+            'cost_price' => 'integer',
             'specs' => 'array',
             'highlights' => 'array',
             'rating_avg' => 'float',
