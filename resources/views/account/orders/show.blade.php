@@ -28,28 +28,30 @@
                         </span>
                     </div>
 
-                    @if ($order['canCancel'] || $order['canRetryPayment'])
-                        <div class="mt-4 flex flex-wrap gap-2">
-                            @if ($order['canRetryPayment'])
-                                <form method="POST" action="{{ route('orders.pay', $order['number']) }}">
-                                    @csrf
-                                    <button type="submit" class="inline-flex h-10 items-center gap-2 rounded-lg bg-primary-700 px-4 text-sm font-semibold text-white transition hover:bg-primary-800">
-                                        <x-icon name="lock" class="size-4" />
-                                        Complete payment
-                                    </button>
-                                </form>
-                            @endif
-                            @if ($order['canCancel'])
-                                <form method="POST" action="{{ route('account.orders.cancel', $order['number']) }}" onsubmit="return confirm('Cancel this order? Reserved stock will be released.');">
-                                    @csrf
-                                    <button type="submit" class="inline-flex h-10 items-center gap-2 rounded-lg border border-error-300 bg-white px-4 text-sm font-semibold text-error-700 transition hover:bg-error-50">
-                                        <x-icon name="x" class="size-4" />
-                                        Cancel order
-                                    </button>
-                                </form>
-                            @endif
-                        </div>
-                    @endif
+                    <div class="mt-4 flex flex-wrap gap-2">
+                        <a href="{{ route('orders.invoice', $order['number']) }}" target="_blank" class="inline-flex h-10 items-center gap-2 rounded-lg border border-neutral-300 bg-white px-4 text-sm font-semibold text-neutral-800 transition hover:bg-neutral-50 shadow-2xs">
+                            <x-icon name="printer" class="size-4 text-neutral-600" />
+                            Invoice
+                        </a>
+                        @if ($order['canRetryPayment'])
+                            <form method="POST" action="{{ route('orders.pay', $order['number']) }}">
+                                @csrf
+                                <button type="submit" class="inline-flex h-10 items-center gap-2 rounded-lg bg-primary-700 px-4 text-sm font-semibold text-white transition hover:bg-primary-800">
+                                    <x-icon name="lock" class="size-4" />
+                                    Complete payment
+                                </button>
+                            </form>
+                        @endif
+                        @if ($order['canCancel'])
+                            <form method="POST" action="{{ route('account.orders.cancel', $order['number']) }}" onsubmit="return confirm('Cancel this order? Reserved stock will be released.');">
+                                @csrf
+                                <button type="submit" class="inline-flex h-10 items-center gap-2 rounded-lg border border-error-300 bg-white px-4 text-sm font-semibold text-error-700 transition hover:bg-error-50">
+                                    <x-icon name="x" class="size-4" />
+                                    Cancel order
+                                </button>
+                            </form>
+                        @endif
+                    </div>
 
                     @if ($order['note'])
                         <p class="mt-4 rounded-lg bg-neutral-50 p-3 text-sm text-neutral-600">{{ $order['note'] }}</p>

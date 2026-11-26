@@ -100,8 +100,9 @@ describing stale behavior.
 
 - Guest checkout with **optional** customer accounts.
 - Admin panel is **custom Blade** (no Filament dependency).
-- Payments: COD, **SSLCommerz** (cards, internet banking, mobile banking), and **bKash Tokenized Payment** (direct bKash PGW with sandbox simulation UI).
-- In-app interactive sandbox payment pages for SSLCommerz and bKash with full test actions (success, failure, cancel).
+- Payments: COD and **SSLCommerz** (cards, internet banking, mobile banking such as bKash, Nagad, Rocket via SSLCommerz gateway).
+- In-app interactive sandbox payment page for SSLCommerz with full test actions (success, failure, cancel).
+- Printable and downloadable tax invoice (`/orders/{number}/invoice`) and interactive order tracking flow on order success and account order pages.
 - AI features are **Phase 11**; keep the rules-based fallback until then.
 - Single-vendor catalog with size/color variants.
 - Money is **integer taka** (BD prices are whole taka). Format with

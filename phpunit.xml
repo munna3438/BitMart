@@ -33,6 +33,5 @@
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
         <env name="SSLCZ_ENABLED" value="false"/>
-        <env name="BKASH_ENABLED" value="false"/>
     </php>
 </phpunit>

@@ -32,7 +32,6 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->validateCsrfTokens(except: [
             'payments/sslcommerz/*',
-            'payments/bkash/*',
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

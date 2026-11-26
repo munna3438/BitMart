@@ -72,8 +72,33 @@ test('the order success page renders a persisted order', function () {
         ->assertOk()
         ->assertSee('Order confirmed')
         ->assertSee('Order progress')
+        ->assertSee('id="order-progress"', escape: false)
+        ->assertSee(route('orders.invoice', $order->number))
+        ->assertSee('trackOrderFlow', escape: false)
         ->assertSee('Payment summary')
         ->assertSee('BM-2026-018427');
+});
+
+test('the order invoice page renders a printable invoice for an authorized visitor', function () {
+    $order = Order::factory()->create(['number' => 'BM-2026-018428']);
+    OrderItem::factory()->create([
+        'order_id' => $order->id,
+        'product_name' => 'Premium Cotton T-Shirt',
+    ]);
+
+    $this->withSession(['last_order_number' => $order->number])
+        ->get(route('orders.invoice', $order->number))
+        ->assertOk()
+        ->assertSee('Tax Invoice')
+        ->assertSee('BitMart')
+        ->assertSee('BM-2026-018428')
+        ->assertSee('Premium Cotton T-Shirt');
+});
+
+test('another visitor cannot open someone elses invoice', function () {
+    $order = Order::factory()->create();
+
+    $this->get(route('orders.invoice', $order->number))->assertNotFound();
 });
 
 test('the order failed page renders the failure state', function () {

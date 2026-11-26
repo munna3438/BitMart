@@ -29,4 +29,13 @@ class OrderController extends Controller
             'order' => OrderPresenter::detail($order),
         ]);
     }
+
+    public function invoice(Request $request, Order $order): View
+    {
+        $this->authorizeOrderAccess($request, $order);
+
+        return view('order.invoice', [
+            'order' => OrderPresenter::detail($order),
+        ]);
+    }
 }

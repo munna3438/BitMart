@@ -32,9 +32,8 @@ class CheckoutController extends Controller
             'districts' => config('bitmart.districts', []),
             'deliveryMethods' => $cart->deliveryMethods(),
             'freeDeliveryThreshold' => $summary['freeDeliveryThreshold'],
-            'onlinePaymentEnabled' => (bool) (config('bitmart.payments.sslcommerz.enabled') || config('bitmart.payments.bkash.enabled')),
+            'onlinePaymentEnabled' => (bool) config('bitmart.payments.sslcommerz.enabled'),
             'sslcommerzEnabled' => (bool) config('bitmart.payments.sslcommerz.enabled'),
-            'bkashEnabled' => (bool) config('bitmart.payments.bkash.enabled'),
         ]);
     }
 

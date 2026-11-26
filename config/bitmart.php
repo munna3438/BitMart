@@ -42,15 +42,6 @@ return [
             'store_password' => env('SSLCZ_STORE_PASSWORD', 'qwerty'),
             'sandbox' => (bool) env('SSLCZ_SANDBOX', true),
         ],
-        'bkash' => [
-            'enabled' => (bool) env('BKASH_ENABLED', true),
-            'base_url' => rtrim(env('BKASH_BASE_URL', 'https://tokenized.sandbox.bka.sh/v1.2.0-beta'), '/'),
-            'username' => env('BKASH_USER_NAME', 'sandboxTokenizedUser02'),
-            'password' => env('BKASH_PASSWORD', 'sandboxTokenizedUser02@12345'),
-            'app_key' => env('BKASH_APP_KEY', '4f6o0cjiki2rfm34kfdadl1eqq'),
-            'app_secret' => env('BKASH_APP_SECRET', '2is7hdktrekvrbljjh44ll3d9l1dtjo4pasmjvs5vl5qr3fug4b'),
-            'sandbox' => (bool) env('SANDBOX', true),
-        ],
     ],
 
     'notifications' => [

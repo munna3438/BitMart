@@ -16,7 +16,6 @@ final class PaymentService
 {
     public function __construct(
         private readonly SslcommerzGateway $sslcommerz,
-        private readonly BkashGateway $bkash,
         private readonly OrderLifecycleService $lifecycle,
     ) {}
 
@@ -24,15 +23,9 @@ final class PaymentService
     {
         $method ??= $order->payment_method ?? PaymentMethod::Cod;
 
-        $gateway = match ($method) {
-            PaymentMethod::Bkash => 'bkash',
-            PaymentMethod::Sslcommerz => 'sslcommerz',
-            default => null,
-        };
-
         return $order->payments()->create([
             'method' => $method,
-            'gateway' => $gateway,
+            'gateway' => $method->isOnline() ? 'sslcommerz' : null,
             'status' => PaymentStatus::Pending,
             'amount' => $order->total,
             'currency' => $order->currency,
@@ -50,28 +43,21 @@ final class PaymentService
             throw new RuntimeException('This order can no longer be paid.');
         }
 
-        $method = $order->payment_method;
-        if (! $method || ! $method->isOnline()) {
-            $method = PaymentMethod::Sslcommerz;
-            $order->update(['payment_method' => $method]);
-        }
+        $order->update(['payment_method' => PaymentMethod::Sslcommerz]);
 
         $payment = $order->payments()
-            ->where('method', $method)
+            ->where('method', PaymentMethod::Sslcommerz)
             ->where('status', PaymentStatus::Pending)
             ->latest()
             ->first();
 
         if (! $payment) {
-            $payment = $this->createForOrder($order, $method);
+            $payment = $this->createForOrder($order, PaymentMethod::Sslcommerz);
         }
 
         $payment->update(['status' => PaymentStatus::Pending, 'failed_at' => null]);
 
-        $url = match ($method) {
-            PaymentMethod::Bkash => $this->bkash->initiate($order, $payment),
-            default => $this->sslcommerz->initiate($order, $payment),
-        };
+        $url = $this->sslcommerz->initiate($order, $payment);
 
         $order->update(['payment_status' => PaymentStatus::Pending]);
 
@@ -89,9 +75,8 @@ final class PaymentService
 
         DB::transaction(function () use ($payment, $data): void {
             $gatewayTrxId = $data['val_id']
-                ?? $data['trxID']
                 ?? $data['bank_tran_id']
-                ?? $data['paymentID']
+                ?? $data['tran_id']
                 ?? $payment->gateway_transaction_id;
 
             $payment->update([
@@ -106,8 +91,7 @@ final class PaymentService
             $order->update(['payment_status' => PaymentStatus::Paid]);
 
             if ($order->status === OrderStatus::Pending) {
-                $gatewayLabel = $payment->method === PaymentMethod::Bkash ? 'bKash' : 'SSLCommerz';
-                $this->lifecycle->confirm($order, "Payment received via {$gatewayLabel} ({$payment->transaction_id}).");
+                $this->lifecycle->confirm($order, "Payment received via SSLCommerz ({$payment->transaction_id}).");
             }
         });
     }

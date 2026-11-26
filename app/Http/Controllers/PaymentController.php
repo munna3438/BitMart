@@ -20,14 +20,9 @@ class PaymentController extends Controller
 
         abort_unless($order->canRetryPayment(), 403);
 
-        $onlineAvailable = config('bitmart.payments.sslcommerz.enabled')
-            || config('bitmart.payments.bkash.enabled');
-        abort_unless($onlineAvailable, 403);
+        abort_unless(config('bitmart.payments.sslcommerz.enabled'), 403);
 
-        $methodInput = $request->input('payment_method');
-        if ($methodInput && in_array($methodInput, ['sslcommerz', 'bkash'], true)) {
-            $order->update(['payment_method' => PaymentMethod::from($methodInput)]);
-        }
+        $order->update(['payment_method' => PaymentMethod::Sslcommerz]);
 
         try {
             return redirect()->away($payments->startOnlinePayment($order));

@@ -38,6 +38,17 @@
                 @endif
 
                 <p class="mt-4 font-bengali text-[15px] leading-[1.65] text-neutral-500">অর্ডার নিশ্চিত হয়েছে — ধন্যবাদ!</p>
+
+                <div class="mt-5 flex flex-wrap items-center justify-center gap-3">
+                    <a href="{{ route('orders.invoice', $order['number']) }}" target="_blank" class="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-4 py-2 text-xs font-semibold text-neutral-800 shadow-2xs transition hover:bg-neutral-50">
+                        <x-icon name="printer" class="size-3.5 text-neutral-600" />
+                        Download Invoice
+                    </a>
+                    <a href="#order-progress" onclick="trackOrderFlow(event)" class="inline-flex items-center gap-1.5 rounded-lg border border-primary-200 bg-primary-50/50 px-4 py-2 text-xs font-semibold text-primary-800 shadow-2xs transition hover:bg-primary-50">
+                        <x-icon name="package" class="size-3.5 text-primary-700" />
+                        Track Order Flow
+                    </a>
+                </div>
             </section>
 
             <div class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
@@ -45,7 +56,7 @@
                 {{-- Left: progress + items --}}
                 <div class="space-y-6">
 
-                    <section class="rounded-xl border border-neutral-200 bg-white p-5 shadow-xs sm:p-6">
+                    <section id="order-progress" class="scroll-mt-24 rounded-xl border border-neutral-200 bg-white p-5 shadow-xs sm:p-6 transition-all duration-300">
                         <div class="flex items-center justify-between gap-4">
                             <h2 class="text-base font-bold text-neutral-900">Order progress</h2>
                             <span class="inline-flex items-center gap-1.5 rounded-full bg-primary-50 px-2.5 py-1 text-[11px] font-semibold text-primary-800">
@@ -168,14 +179,14 @@
                                 <x-icon name="arrow-right" class="size-4" />
                             </a>
                             <div class="grid grid-cols-2 gap-2.5">
-                                <button type="button" class="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-neutral-300 bg-white text-sm font-semibold text-neutral-800 transition hover:bg-neutral-50">
-                                    <x-icon name="printer" class="size-4" />
+                                <a href="{{ route('orders.invoice', $order['number']) }}" target="_blank" class="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-neutral-300 bg-white text-sm font-semibold text-neutral-800 transition hover:bg-neutral-50 shadow-2xs">
+                                    <x-icon name="printer" class="size-4 text-neutral-600" />
                                     Invoice
-                                </button>
-                                <button type="button" class="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-neutral-300 bg-white text-sm font-semibold text-neutral-800 transition hover:bg-neutral-50">
-                                    <x-icon name="package" class="size-4" />
+                                </a>
+                                <a href="#order-progress" onclick="trackOrderFlow(event)" class="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-neutral-300 bg-white text-sm font-semibold text-neutral-800 transition hover:bg-neutral-50 shadow-2xs">
+                                    <x-icon name="package" class="size-4 text-primary-700" />
                                     Track order
-                                </button>
+                                </a>
                             </div>
                         </x-slot:actions>
                     </x-order-summary>
@@ -213,5 +224,19 @@
             </div>
         </div>
     </div>
+
+    <script>
+        function trackOrderFlow(event) {
+            if (event) event.preventDefault();
+            const el = document.getElementById('order-progress');
+            if (el) {
+                el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                el.classList.add('ring-2', 'ring-primary-600', 'ring-offset-2', 'bg-primary-50/20');
+                setTimeout(() => {
+                    el.classList.remove('ring-2', 'ring-primary-600', 'ring-offset-2', 'bg-primary-50/20');
+                }, 2200);
+            }
+        }
+    </script>
 
 </x-layouts.app>
