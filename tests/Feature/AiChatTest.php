@@ -208,6 +208,38 @@ test('it returns 403 when ai is disabled in config', function () {
     ])->assertForbidden();
 });
 
+test('it gracefully handles order intent in fallback mode with direct checkout guidance', function () {
+    config(['bitmart.ai.provider' => 'null']);
+
+    $response = $this->postJson(route('ai.chat'), [
+        'message' => 'Hi, I want to order the Premium Cotton T-Shirt in Navy, size M.',
+        'surface' => 'assistant',
+    ])->assertOk();
+
+    $data = $response->json();
+
+    expect($data['reply'])->toContain('help you order')
+        ->and($data['suggestions'])->toContain('Go to Checkout')
+        ->and($data['suggestions'])->toContain('View Cart')
+        ->and(collect($data['products'])->pluck('slug'))->toContain('premium-cotton-t-shirt');
+});
+
+test('it handles order intent on product page with contextual buy instructions', function () {
+    config(['bitmart.ai.provider' => 'null']);
+    $product = Product::where('slug', 'premium-cotton-t-shirt')->firstOrFail();
+
+    $response = $this->postJson(route('ai.chat'), [
+        'message' => 'I want to order this t-shirt now',
+        'surface' => 'product',
+        'product' => $product->slug,
+    ])->assertOk();
+
+    $data = $response->json();
+
+    expect($data['reply'])->toContain('Buy Now')
+        ->and($data['reply'])->toContain($product->name);
+});
+
 test('it works with custom ai provider implementation', function () {
     $customProvider = new class implements AiProvider
     {

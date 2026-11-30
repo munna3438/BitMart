@@ -15,6 +15,8 @@ final readonly class AiReply
         public Collection $products,
         public array $suggestions = [],
         public string $surface = 'assistant',
+        public ?string $sslcommerzPaymentUrl = null,
+        public ?string $orderId = null,
     ) {}
 
     /**
@@ -26,6 +28,8 @@ final readonly class AiReply
             'reply' => $this->text,
             'products' => $this->products->values()->all(),
             'suggestions' => $this->suggestions,
+            'sslcommerz_payment_url' => $this->sslcommerzPaymentUrl,
+            'order_id' => $this->orderId,
             'meta' => [
                 'surface' => $this->surface,
             ],

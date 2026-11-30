@@ -14,10 +14,10 @@ final class ConversationStore
     public function push(string $surface, string $userMessage, string $reply): void
     {
         $turns = $this->history($surface);
-        $turns[] = ['role' => 'user', 'content' => mb_substr($userMessage, 0, 500)];
-        $turns[] = ['role' => 'assistant', 'content' => mb_substr($reply, 0, 1000)];
+        $turns[] = ['role' => 'user', 'content' => mb_substr($userMessage, 0, 2000)];
+        $turns[] = ['role' => 'assistant', 'content' => mb_substr($reply, 0, 3000)];
 
-        $limit = max(1, (int) config('bitmart.ai.history_turns', 6)) * 2;
+        $limit = max(1, (int) config('bitmart.ai.history_turns', 10)) * 2;
 
         Session::put($this->key($surface), array_slice($turns, -$limit));
     }

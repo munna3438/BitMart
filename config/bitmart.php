@@ -58,15 +58,15 @@ return [
 
     'ai' => [
         'enabled' => (bool) env('BITMART_AI_ENABLED', true),
-        'provider' => env('BITMART_AI_PROVIDER', 'null'),
-        'model' => env('BITMART_AI_MODEL'),
-        'api_key' => env('BITMART_AI_API_KEY'),
-        'base_url' => env('BITMART_AI_BASE_URL'),
-        'max_tokens' => (int) env('BITMART_AI_MAX_TOKENS', 400),
-        'timeout' => (int) env('BITMART_AI_TIMEOUT', 15),
+        'provider' => env('BITMART_AI_PROVIDER', 'gemini'),
+        'model' => env('BITMART_AI_MODEL', 'gemini-3.5-flash-lite'),
+        'api_key' => env('GEMINI_API_KEY', env('BITMART_AI_API_KEY')),
+        'base_url' => env('BITMART_AI_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta'),
+        'max_tokens' => (int) env('BITMART_AI_MAX_TOKENS', 800),
+        'timeout' => (int) env('BITMART_AI_TIMEOUT', 30),
         'max_products' => (int) env('BITMART_AI_MAX_PRODUCTS', 4),
-        'history_turns' => (int) env('BITMART_AI_HISTORY_TURNS', 6),
-        'rate_limit' => (int) env('BITMART_AI_RATE_LIMIT', 20),
+        'history_turns' => (int) env('BITMART_AI_HISTORY_TURNS', 10),
+        'rate_limit' => (int) env('BITMART_AI_RATE_LIMIT', 30),
     ],
 
 ];

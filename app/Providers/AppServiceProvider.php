@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Contracts\Ai\AiProvider;
 use App\Contracts\Sms\SmsGateway;
+use App\Services\Ai\Providers\GeminiProvider;
 use App\Services\Ai\Providers\NullProvider;
 use App\Services\Notifications\Sms\HttpSmsGateway;
 use App\Services\Notifications\Sms\LogSmsGateway;
@@ -32,6 +33,7 @@ class AppServiceProvider extends ServiceProvider
 
         $this->app->singleton(AiProvider::class, function (): AiProvider {
             return match (config('bitmart.ai.provider')) {
+                'gemini' => $this->app->make(GeminiProvider::class),
                 default => new NullProvider,
             };
         });

@@ -21,6 +21,7 @@ final class RulesBasedResponder
         $max = $intent['filters']['max_price'] ?? null;
 
         return match ($intent['intent']) {
+            'order' => 'I would love to help you order! Click below to view options and proceed directly to checkout, or add it to your cart:',
             'gift' => 'Here are thoughtful gift ideas shoppers love:',
             'bargain' => 'Here are some budget-friendly picks:',
             'budget' => $max
@@ -72,6 +73,7 @@ final class RulesBasedResponder
     public function suggestions(array $intent, Collection $products): array
     {
         return match ($intent['intent']) {
+            'order' => ['Go to Checkout', 'View Cart', 'Show popular products'],
             'gift' => ['Gift under ৳2,000', 'Show popular products', 'Find something under ৳1,500'],
             'budget' => ['Show cheaper options', 'Show popular products', 'Help me choose a gift'],
             'bargain' => ['Show popular products', 'Find something under ৳1,500'],
@@ -86,6 +88,10 @@ final class RulesBasedResponder
     private function emptyMessage(array $intent): string
     {
         $max = $intent['filters']['max_price'] ?? null;
+
+        if ($intent['intent'] === 'order') {
+            return "Tell me which product you'd like to order, or browse categories like T-shirts, kurti or sneakers.";
+        }
 
         if ($intent['intent'] === 'gift') {
             return "I couldn't find a gift match right now. Tell me a budget, or try watches, backpacks or panjabi.";

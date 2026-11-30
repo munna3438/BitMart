@@ -403,13 +403,6 @@ const closeAI = () => {
         sheet.classList.add('hidden');
         currentAiProduct = null;
         currentAiSurface = 'assistant';
-        const messages = $('[data-ai-messages]');
-        if (messages) {
-            messages.innerHTML = `
-                <div class="max-w-[85%] rounded-2xl rounded-bl-md bg-neutral-100 px-3.5 py-2.5 text-sm text-neutral-700">
-                    Hi! I'm BitMart AI. Tell me what you're looking for — try a suggestion below.
-                </div>`;
-        }
     }, 200);
 };
 
@@ -523,6 +516,28 @@ async function askAI(prompt, options = {}) {
 
         messages.appendChild(replyEl);
 
+        if (data.sslcommerz_payment_url) {
+            const payCard = document.createElement('div');
+            payCard.className = 'mt-3 flex flex-col gap-2 rounded-xl border border-primary-300 bg-primary-50 p-3.5 text-primary-900 animate-fade-in-up';
+            payCard.innerHTML = `
+                <div class="flex items-center gap-2">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="size-4.5 text-primary-700 animate-spin"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
+                    <span class="text-xs font-bold text-primary-800">Redirecting to SSLCommerz payment gateway…</span>
+                </div>
+                <p class="text-[11px] text-neutral-600">Please complete payment for your order using bKash, Nagad, Rocket or Card.</p>
+                <a href="${data.sslcommerz_payment_url}" class="mt-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary-700 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-primary-800">
+                    Pay Now via SSLCommerz
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="size-3.5"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                </a>
+            `;
+            replyEl.appendChild(payCard);
+
+            // Automatically redirect browser to SSLCommerz payment URL
+            setTimeout(() => {
+                window.location.href = data.sslcommerz_payment_url;
+            }, 1200);
+        }
+
         if (Array.isArray(data.suggestions) && data.suggestions.length > 0) {
             const suggestionsContainer = $('[data-ai-suggestions]');
             if (suggestionsContainer) {
@@ -532,7 +547,16 @@ async function askAI(prompt, options = {}) {
                     chipBtn.type = 'button';
                     chipBtn.className = 'rounded-full border border-ai-200 bg-ai-50 px-3 py-1.5 text-xs font-medium text-ai-700 transition hover:bg-ai-100';
                     chipBtn.textContent = chip;
-                    chipBtn.addEventListener('click', () => askAI(chip));
+                    chipBtn.addEventListener('click', () => {
+                        const lower = chip.toLowerCase();
+                        if (lower === 'go to checkout' || lower === 'checkout') {
+                            window.location.href = '/checkout';
+                        } else if (lower === 'view cart' || lower === 'cart') {
+                            window.location.href = '/cart';
+                        } else {
+                            askAI(chip);
+                        }
+                    });
                     suggestionsContainer.appendChild(chipBtn);
                 });
             }

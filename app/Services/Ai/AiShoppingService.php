@@ -4,6 +4,7 @@ namespace App\Services\Ai;
 
 use App\Contracts\Ai\AiProvider;
 use App\Models\Product;
+use App\Services\Ai\Gemini\GeminiSalesAgent;
 use App\Services\Ai\Tools\CatalogSearchTool;
 use App\Support\Ai\AiReply;
 use App\Support\ProductPresenter;
@@ -20,12 +21,38 @@ final class AiShoppingService
         private readonly RulesBasedResponder $responder,
         private readonly CatalogSearchTool $catalog,
         private readonly ConversationStore $conversation,
+        private readonly GeminiSalesAgent $geminiAgent,
     ) {}
 
     public function chat(string $message, ?string $productSlug = null, string $surface = 'assistant'): AiReply
     {
         $surface = in_array($surface, self::SURFACES, true) ? $surface : 'assistant';
         $history = $this->conversation->history($surface);
+
+        // If Gemini is active and configured, run the conversational sales & order agent
+        if (config('bitmart.ai.provider') === 'gemini' && $this->geminiAgent->isConfigured()) {
+            $contextMessage = $message;
+            if ($surface === 'product' && $productSlug !== null) {
+                $contextMessage = "[Current product context: slug={$productSlug}] {$message}";
+            }
+
+            $agentResult = $this->geminiAgent->chat($contextMessage, $history);
+
+            if ($agentResult !== null) {
+                $this->conversation->push($surface, $message, $agentResult['reply']);
+
+                $productCards = $agentResult['products']->map(fn (Product $p) => ProductPresenter::card($p));
+
+                return new AiReply(
+                    text: $agentResult['reply'],
+                    products: $productCards,
+                    suggestions: $agentResult['suggestions'],
+                    surface: $surface,
+                    sslcommerzPaymentUrl: $agentResult['sslcommerz_payment_url'],
+                    orderId: $agentResult['order_id'],
+                );
+            }
+        }
 
         $interpreted = $this->provider->isAvailable()
             ? $this->provider->interpret($message, $history)
@@ -52,10 +79,14 @@ final class AiShoppingService
                     ->reject(fn (Product $candidate): bool => $candidate->is($product))
                     ->values();
 
+                $replyText = ($intent['intent'] === 'order')
+                    ? "You can order the {$product->name} right here! Select your preferred size and color on this page, then click 'Buy Now' to proceed to checkout or 'Add to Cart'."
+                    : ($interpreted['reply'] ?? $this->responder->aboutProduct($product, $related));
+
                 return $this->finish(
                     $surface,
                     $message,
-                    $interpreted['reply'] ?? $this->responder->aboutProduct($product, $related),
+                    $replyText,
                     $related,
                     $intent,
                 );

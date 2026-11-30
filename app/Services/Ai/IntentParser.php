@@ -77,6 +77,11 @@ final class IntentParser
             $flags['occasion'] = true;
         }
 
+        if (preg_match('/\b(order|orders|ordering|buy|buying|purchase|checkout|booking|অর্ডার|কিনব|কিনতে চাই)\b/u', $text)
+            || Str::contains($text, ['order korte', 'order dibo', 'kinte chai'])) {
+            $flags['order'] = true;
+        }
+
         $terms = $this->terms($text);
 
         return [
@@ -114,6 +119,7 @@ final class IntentParser
     private function intent(array $flags, array $terms, array $filters): string
     {
         return match (true) {
+            $flags['order'] ?? false => 'order',
             $flags['gift'] ?? false => 'gift',
             $flags['bargain'] ?? false => 'bargain',
             isset($filters['max_price']) => 'budget',

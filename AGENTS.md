@@ -138,7 +138,7 @@ describing stale behavior.
 | Controllers | `app/Http/Controllers/{Home,Product,Category,Cart,CartItem,CartCoupon,Checkout,Order,Payment,Sslcommerz,ProductReview,Wishlist,Ai}Controller.php`; `app/Http/Controllers/Auth/*`; `app/Http/Controllers/Account/*`; `app/Http/Controllers/Admin/{Dashboard,Order,Customer,Product,ProductVariant,Category,Brand,Coupon,Review,Analytics,Report}Controller.php`; shared `Concerns/AuthorizesOrders.php` |
 | Models | `app/Models/{User,Branch,Category,Brand,Product,ProductVariant,ProductImage,Coupon,Cart,CartItem,CouponRedemption,Address,Order,OrderItem,OrderAddress,OrderStatusHistory,Payment,StockMovement,Review,Wishlist}.php` |
 | Enums | `app/Enums/{OrderStatus,PaymentStatus,PaymentMethod,DeliveryMethod,StockMovementType,CouponType,ReviewStatus}.php` |
-| Services | `app/Services/Catalog/ProductBrowser.php`; `app/Services/Cart/{CartService,CouponService}.php`; `app/Services/Orders/{OrderService,OrderLifecycleService,OrderNumberGenerator}.php`; `app/Services/Inventory/InventoryService.php`; `app/Services/Payments/{PaymentService,SslcommerzGateway}.php`; `app/Services/Reviews/ReviewService.php`; `app/Services/Wishlist/WishlistService.php`; `app/Services/Notifications/{OrderNotifier,Sms/LogSmsGateway,Sms/HttpSmsGateway}.php`; `app/Services/Ai/{AiShoppingService,ConversationStore,RulesBasedResponder,IntentParser,Providers/NullProvider,Tools/CatalogSearchTool}.php`; `app/Services/Reports/{DashboardMetricsService,BusinessReportService}.php` |
+| Services | `app/Services/Catalog/ProductBrowser.php`; `app/Services/Cart/{CartService,CouponService}.php`; `app/Services/Orders/{OrderService,OrderLifecycleService,OrderNumberGenerator}.php`; `app/Services/Inventory/InventoryService.php`; `app/Services/Payments/{PaymentService,SslcommerzGateway}.php`; `app/Services/Reviews/ReviewService.php`; `app/Services/Wishlist/WishlistService.php`; `app/Services/Notifications/{OrderNotifier,Sms/LogSmsGateway,Sms/HttpSmsGateway}.php`; `app/Services/Ai/{AiShoppingService,ConversationStore,RulesBasedResponder,IntentParser,Gemini/GeminiSalesAgent,Providers/NullProvider,Providers/GeminiProvider,Tools/CatalogSearchTool,Tools/SalesAgentTools}.php`; `app/Services/Reports/{DashboardMetricsService,BusinessReportService}.php` |
 | Contracts | `app/Contracts/Sms/SmsGateway.php`; `app/Contracts/Ai/AiProvider.php` |
 | Notifications | `app/Notifications/{OrderPlacedNotification,OrderStatusUpdatedNotification,NewOrderPlacedNotification}.php`; channel `app/Notifications/Channels/SmsChannel.php`; contract `app/Contracts/Sms/SmsGateway.php`; `app/Support/Sms/SmsMessage.php` |
 | Requests | `app/Http/Requests/{Catalog,Cart,Checkout,Auth,Account,Review,Admin,Ai}/*.php` |
@@ -151,7 +151,7 @@ describing stale behavior.
 | Factories | `database/factories/{Branch,Category,Brand,Product,ProductVariant,ProductImage,Coupon,Cart,CartItem,Address,User,Order,OrderItem,Payment,Review,Wishlist}Factory.php` |
 | Views | `resources/views/{home,product,cart,checkout}.blade.php`, `resources/views/products/index.blade.php`, `resources/views/categories/index.blade.php`, `resources/views/auth/*`, `resources/views/account/*`, `resources/views/order/*.blade.php`, `resources/views/admin/*`, `resources/views/partials/*`, `resources/views/components/*` |
 | JS | `resources/js/app.js` |
-| Tests | `tests/Feature/{StorefrontPagesTest,CatalogDomainTest,CatalogBrowsingTest,CartTest,AuthAccountTest,CheckoutOrderTest,PaymentTest,OrderLifecycleTest,ReviewTest,WishlistTest,AdminTest,NotificationTest,AiChatTest,BusinessReportingSchemaTest}.php`, `tests/Unit/MoneyTest.php`, `tests/Unit/Ai/{IntentParserTest,CatalogSearchToolTest,ConversationStoreTest}.php` |
+| Tests | `tests/Feature/{StorefrontPagesTest,CatalogDomainTest,CatalogBrowsingTest,CartTest,AuthAccountTest,CheckoutOrderTest,PaymentTest,OrderLifecycleTest,ReviewTest,WishlistTest,AdminTest,NotificationTest,AiChatTest,GeminiSalesAgentTest,BusinessReportingSchemaTest}.php`, `tests/Unit/MoneyTest.php`, `tests/Unit/Ai/{IntentParserTest,CatalogSearchToolTest,ConversationStoreTest}.php` |
 
 **Planned future paths** (create only when the phase starts): `app/Jobs`.
 
@@ -341,15 +341,17 @@ when `bitmart.notifications.sms.driver=http`). Mail/SMS are toggled by
 `bitmart.notifications.mail` and `bitmart.notifications.sms.enabled`.
 
 **AI shopping layer — `POST /ai/chat`**
-`AiController@chat` (throttled by `throttle:ai` RateLimiter, ~20/min per user/IP) → `AiChatRequest`
+`AiController@chat` (throttled by `throttle:ai` RateLimiter, ~30/min per user/IP) → `AiChatRequest`
 (validates `message`, optional `surface` [assistant|search|product], optional `product` slug) →
-`AiShoppingService::chat()` (session conversation history via `ConversationStore`, pluggable
-`AiProvider` with zero-cost `NullProvider` fallback) → `IntentParser` (budget, keyword/category terms,
-gift, occasion, sort) → `CatalogSearchTool` (queries `ProductBrowser` with in_stock filter, structured
-price/category filters, terms) → `RulesBasedResponder` (grounded text + contextual suggestions) →
-maps products through `ProductPresenter::card()` into `AiReply`. On product surface, answers product details
-and suggests related products. Session tracks turns for follow-ups (e.g. "show cheaper ones"). Front-end
-`askAI()` renders real catalog product cards linking to PDP with quick inline add-to-cart.
+`AiShoppingService::chat()`. When `bitmart.ai.provider` is `gemini` and configured, calls `GeminiSalesAgent`
+using Google Gemini API (`gemini-2.5-flash`), with exact persona instructions and registered tools:
+`search_products(query, max_price)`, `calculate_delivery(district)`, and `create_order(...)`.
+If COD, creates order in DB, commits inventory stock, and returns order number. If online payment, initiates
+SSLCommerz gateway session and returns `sslcommerz_payment_url` for automatic browser redirect. Conversation
+history is maintained across turns via `ConversationStore`. If Gemini API is unconfigured, offline, or returns null,
+transparently falls back to `IntentParser` + `CatalogSearchTool` + `RulesBasedResponder`. Front-end `resources/js/app.js`
+renders real catalog product cards, maintains conversation history in the sheet, and automatically redirects
+to `sslcommerz_payment_url` when online payment is initiated.
 
 **Hardening, performance & deployment**
 `SetSecurityHeaders` middleware enforces `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`,
@@ -418,6 +420,15 @@ ddev artisan route:list
 ```
 
 ## Change Log
+
+- **2026-11-26** — Upgraded AI Chatbot to full AI Sales & Order Agent using Google Gemini API (`gemini-2.5-flash`):
+  Implemented `GeminiSalesAgent` with the exact system instruction persona, multi-turn tool execution loop,
+  and registered 3 database-grounded tools in `SalesAgentTools`: `search_products(query, max_price)`,
+  `calculate_delivery(district)`, and `create_order(customer_name, phone, address, items, payment_method, email, note)`.
+  Integrated COD order completion with inventory stock commitment and online payment with SSLCommerz session
+  initiation returning `sslcommerz_payment_url`. Enhanced `AiReply` DTO, session conversation memory,
+  and `resources/js/app.js` with automatic SSLCommerz payment gateway redirection and persistent in-sheet
+  chat history. Added comprehensive feature test suite in `GeminiSalesAgentTest` (all 132 tests passing).
 
 - **2026-11-09** — Backend plan recorded. Locked decisions: optional accounts,
   custom Blade admin, SSLCommerz only, AI Phase 11, single-vendor variants,

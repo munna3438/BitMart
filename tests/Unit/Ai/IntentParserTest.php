@@ -47,6 +47,18 @@ test('intent parser detects occasion or outfit intent', function () {
     expect($parsed['intent'])->toBe('outfit');
 });
 
+test('intent parser detects order intent', function () {
+    $parser = new IntentParser;
+
+    $parsed = $parser->parse('Hi, I want to order the Premium Cotton T-Shirt in Navy, size M.');
+
+    expect($parsed['intent'])->toBe('order')
+        ->and($parsed['terms'])->toContain('t-shirt');
+
+    $parsedBn = $parser->parse('ami ei sneaker ta order korte chai');
+    expect($parsedBn['intent'])->toBe('order');
+});
+
 test('intent parser extracts multiple terms correctly', function () {
     $parser = new IntentParser;
 
