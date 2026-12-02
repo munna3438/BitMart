@@ -51,6 +51,7 @@ final class ProductPresenter
             ->all();
 
         return [
+            'id' => $product->id,
             'slug' => $product->slug,
             'name' => $product->name,
             'brand' => $product->brand?->name ?? 'BitMart',

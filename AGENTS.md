@@ -345,13 +345,20 @@ when `bitmart.notifications.sms.driver=http`). Mail/SMS are toggled by
 (validates `message`, optional `surface` [assistant|search|product], optional `product` slug) →
 `AiShoppingService::chat()`. When `bitmart.ai.provider` is `gemini` and configured, calls `GeminiSalesAgent`
 using Google Gemini API (`gemini-2.5-flash`), with exact persona instructions and registered tools:
-`search_products(query, max_price)`, `calculate_delivery(district)`, and `create_order(...)`.
+`search_products(query, max_price)`, `calculate_delivery(district)`, `create_order(...)`, and
+`track_order(order_identifier)` (real-time order lookup by number or customer phone number).
+When user is on a product page, `AiShoppingService` eagerly injects a rich snapshot into the prompt
+(`[ACTIVE PRODUCT CONTEXT: ID=..., Name=..., Price=..., Variants=...]`), enabling zero-friction
+contextual ordering (e.g. "ei product order kore deu", "eta order koro").
 If COD, creates order in DB, commits inventory stock, and returns order number. If online payment, initiates
 SSLCommerz gateway session and returns `sslcommerz_payment_url` for automatic browser redirect. Conversation
 history is maintained across turns via `ConversationStore`. If Gemini API is unconfigured, offline, or returns null,
 transparently falls back to `IntentParser` + `CatalogSearchTool` + `RulesBasedResponder`. Front-end `resources/js/app.js`
-renders real catalog product cards, maintains conversation history in the sheet, and automatically redirects
-to `sslcommerz_payment_url` when online payment is initiated.
+renders real catalog product cards, maintains conversation history in the sheet, supports 3-state window modes
+(Compact, Expanded Pro Copilot, and Minimized floating bubble with state preservation), formats rich Markdown
+(bold, italic, list parsing, currency badges), renders an interactive Order Success Receipt Card (with direct invoice
+links and live order tracking triggers), provides Web Speech API voice input (`bn-BD` / `en-US`), and automatically
+redirects to `sslcommerz_payment_url` when online payment is initiated.
 
 **Hardening, performance & deployment**
 `SetSecurityHeaders` middleware enforces `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`,
@@ -497,6 +504,7 @@ ddev artisan route:list
   smart search natural-language query routing, and PDP Q&A product context. Feature & unit test suite
   added (`AiChatTest`, `IntentParserTest`, `CatalogSearchToolTest`, `ConversationStoreTest`).
 - **2026-11-16** — Phase 13 Complete (Advanced Dashboard & Business Reporting Phases 2, 3, 4): Implemented `DashboardMetricsService` (Quick Summary KPIs, Low Stock alerts, Recent Orders, Sales Trend 30-day timeline, Category Sales pie data, Branch Performance bar data) and `BusinessReportService` (Sales & Revenue with AOV, Profit/Loss Gross Profit breakdown, Dead Stock 6-month analysis, Top Spenders rankings). Created `AnalyticsController` for Chart.js/Recharts API endpoints and `ReportController` with paginated custom Blade views. Added `AdminAnalyticsAndReportsTest` (all 121 tests passing).
+- **2026-12-01** — AI Conversational Commerce & Pre-Defense Upgrade: Implemented active product context enrichment and anaphora resolution ("ei product order kore deu"), added live order tracking tool (`track_order`), 3-state responsive window modes (Compact, Expanded Pro Copilot, Minimized Floating Bubble with state preservation), safe Markdown formatting, interactive Order Success Receipt Widget with invoice and live tracking actions, and Web Speech API (Bangla & English voice input). Added feature tests in `GeminiSalesAgentTest` (all 11 tests passing, 48 tests green in AI suite).
 - **2026-11-15** — Phase 13 (Advanced Dashboard & Business Reporting - Phase 1): Created `branches` table, added `cost_price` to `products`, added `discount_amount`, `tax_amount`, and `branch_id` to `orders`, and added `branch_id` to `users`. Created `Branch` model, `BranchFactory`, `BranchSeeder`. Updated `Product`, `Order`, `User` models, fillables, relationships, requests, seeders, and views. Applied migrations via DDEV. Added `BusinessReportingSchemaTest` (all 117 tests passing).
 - **2026-11-15** — Added automatic Cash On Delivery (COD) payment status resolution on delivery: when an order moves to `OrderStatus::Delivered` via `OrderLifecycleService`, `payment_status` is automatically marked as `Paid` with timestamps on `payments`. Added admin manual payment status update endpoint (`PATCH /admin/orders/{order:number}/payment-status`) and interactive payment management in `admin/orders/show.blade.php`. All 114 tests green.
 - **2026-11-14** — Phase 12 complete: `SetSecurityHeaders` middleware attached to web group

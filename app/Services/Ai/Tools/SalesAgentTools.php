@@ -142,6 +142,20 @@ final class SalesAgentTools
                     'required' => ['customer_name', 'phone', 'address', 'items', 'payment_method'],
                 ],
             ],
+            [
+                'name' => 'track_order',
+                'description' => 'Look up live status, courier tracking, and payment details of an existing order using an order number (e.g. BM-2026-0001) or customer phone number.',
+                'parameters' => [
+                    'type' => 'OBJECT',
+                    'properties' => [
+                        'order_identifier' => [
+                            'type' => 'STRING',
+                            'description' => 'The order number (e.g. BM-2026-0001) or the 11-digit customer phone number.',
+                        ],
+                    ],
+                    'required' => ['order_identifier'],
+                ],
+            ],
         ];
     }
 
@@ -162,6 +176,9 @@ final class SalesAgentTools
                 (string) ($args['district'] ?? 'Dhaka'),
             ),
             'create_order' => $this->createOrder($args),
+            'track_order' => $this->trackOrder(
+                (string) ($args['order_identifier'] ?? $args['order_number'] ?? $args['phone'] ?? ''),
+            ),
             default => ['error' => "Unknown function: {$name}"],
         };
     }
@@ -179,6 +196,7 @@ final class SalesAgentTools
             $term = trim($query);
             $builder->where(function ($q) use ($term) {
                 $q->where('name', 'like', "%{$term}%")
+                    ->orWhere('slug', 'like', "%{$term}%")
                     ->orWhere('short_description', 'like', "%{$term}%")
                     ->orWhere('description', 'like', "%{$term}%")
                     ->orWhereHas('category', function ($cq) use ($term) {
@@ -270,6 +288,76 @@ final class SalesAgentTools
             'note' => $isDhaka
                 ? "Delivery inside Dhaka is ৳{$charge} (Free for orders over ৳{$threshold})."
                 : "Delivery outside Dhaka ({$cleanDistrict}) is ৳{$charge} (Free for orders over ৳{$threshold}).",
+        ];
+    }
+
+    /**
+     * Track an order status and timeline.
+     *
+     * @return array<string, mixed>
+     */
+    public function trackOrder(string $identifier): array
+    {
+        $term = trim($identifier);
+        if ($term === '') {
+            return [
+                'found' => false,
+                'message' => 'Please provide an order number (e.g. BM-2026-0001) or your 11-digit mobile number to track your order.',
+            ];
+        }
+
+        $order = Order::with(['items', 'statusHistories', 'address'])
+            ->where('number', $term)
+            ->first();
+
+        if (! $order) {
+            $normalizedPhone = $this->normalizePhone($term);
+            if ($normalizedPhone) {
+                $order = Order::with(['items', 'statusHistories', 'address'])
+                    ->where('customer_phone', $normalizedPhone)
+                    ->latest('id')
+                    ->first();
+            }
+        }
+
+        if (! $order) {
+            return [
+                'found' => false,
+                'message' => "No order found matching '{$term}'. Please verify your order number (e.g. BM-2026-0001) or the 11-digit phone number used during checkout.",
+            ];
+        }
+
+        $items = $order->items->map(function ($item) {
+            $variant = array_filter([$item->size, $item->color]);
+            $variantStr = ! empty($variant) ? ' (' . implode(', ', $variant) . ')' : '';
+
+            return "{$item->name}{$variantStr} x {$item->quantity}";
+        })->values()->all();
+
+        $history = $order->statusHistories->map(function ($h) {
+            return [
+                'status' => $h->status->value,
+                'label' => $h->status->label(),
+                'note' => $h->note,
+                'date' => $h->created_at->format('M d, Y h:i A'),
+            ];
+        })->values()->all();
+
+        return [
+            'found' => true,
+            'order_number' => $order->number,
+            'status' => $order->status->value,
+            'status_label' => $order->status->label(),
+            'payment_status' => $order->payment_status->value,
+            'payment_method' => $order->payment_method->label(),
+            'total' => $order->total,
+            'placed_at' => $order->placed_at?->format('M d, Y h:i A') ?? $order->created_at->format('M d, Y h:i A'),
+            'shipping_district' => $order->address?->district ?? '',
+            'shipping_address' => $order->address?->address_line ?? '',
+            'carrier' => $order->carrier ?? 'Steadfast / Pathao Courier',
+            'tracking_number' => $order->tracking_number,
+            'items' => $items,
+            'timeline' => $history,
         ];
     }
 

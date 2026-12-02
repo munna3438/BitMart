@@ -32,8 +32,25 @@ final class AiShoppingService
         // If Gemini is active and configured, run the conversational sales & order agent
         if (config('bitmart.ai.provider') === 'gemini' && $this->geminiAgent->isConfigured()) {
             $contextMessage = $message;
-            if ($surface === 'product' && $productSlug !== null) {
-                $contextMessage = "[Current product context: slug={$productSlug}] {$message}";
+            if ($productSlug !== null) {
+                $currentProduct = Product::active()
+                    ->with(['variants' => fn ($q) => $q->where('is_active', true)])
+                    ->where('slug', $productSlug)
+                    ->first();
+
+                if ($currentProduct) {
+                    $variantSummary = $currentProduct->variants->isNotEmpty()
+                        ? $currentProduct->variants->map(function ($v) {
+                            $parts = array_filter([$v->size ? "Size: {$v->size}" : null, $v->color ? "Color: {$v->color}" : null]);
+
+                            return implode(', ', $parts) . " (Stock: {$v->stock}, VariantID: {$v->id}, Price: ৳{$v->effective_price})";
+                        })->implode('; ')
+                        : "Single item (No variants, Stock: {$currentProduct->stock})";
+
+                    $contextMessage = "[ACTIVE PRODUCT CONTEXT: ID={$currentProduct->id}, Slug={$currentProduct->slug}, Name='{$currentProduct->name}', Price=৳{$currentProduct->price}, InStock=" . ($currentProduct->stock > 0 ? 'Yes' : 'No') . ", Variants: [{$variantSummary}]. CRITICAL: The customer is currently viewing this exact product page in Bitmart. If they say 'ei product order kore deu', 'eta order koro', 'details bolo', 'eta kinte chai', or 'order this', IMMEDIATELY treat this active product as the purchase target without asking for the product name!]\n{$message}";
+                } else {
+                    $contextMessage = "[Current product context: slug={$productSlug}] {$message}";
+                }
             }
 
             $agentResult = $this->geminiAgent->chat($contextMessage, $history);

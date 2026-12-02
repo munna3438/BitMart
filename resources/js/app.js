@@ -365,8 +365,73 @@ const bindQuickView = () => {
 /* ---------- AI sheet ---------- */
 let currentAiProduct = null;
 let currentAiSurface = 'assistant';
+let speechRecognition = null;
+let isVoiceRecording = false;
 
 const aiChatUrl = () => document.body.dataset.aiUrl || '/ai/chat';
+
+function formatAiText(raw) {
+    if (!raw) return '';
+    let text = String(raw)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+
+    text = text.replace(/\*\*(.*?)\*\*/g, '<strong class="font-semibold text-neutral-900">$1</strong>');
+    text = text.replace(/\*(.*?)\*/g, '<em class="italic">$1</em>');
+    text = text.replace(/(৳\s?[0-9,]+|BDT\s?[0-9,]+)/g, '<span class="inline-flex items-center rounded-sm bg-emerald-50 px-1 py-0.5 text-xs font-bold text-emerald-700 border border-emerald-200/60">$1</span>');
+
+    const lines = text.split('\n');
+    let inUl = false;
+    let inOl = false;
+    let output = [];
+
+    lines.forEach((line) => {
+        const trimmed = line.trim();
+        if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
+            if (inOl) { output.push('</ol>'); inOl = false; }
+            if (!inUl) { output.push('<ul class="my-1.5 space-y-1.5 pl-1">'); inUl = true; }
+            output.push(`<li class="flex items-start gap-2 text-neutral-800"><span class="mt-1.5 size-1.5 shrink-0 rounded-full bg-ai-500"></span><span class="leading-relaxed">${trimmed.substring(2)}</span></li>`);
+        } else if (/^\d+\.\s/.test(trimmed)) {
+            if (inUl) { output.push('</ul>'); inUl = false; }
+            if (!inOl) { output.push('<ol class="my-1.5 space-y-1.5 pl-1 list-decimal list-inside text-neutral-800">'); inOl = true; }
+            const content = trimmed.replace(/^\d+\.\s/, '');
+            output.push(`<li class="leading-relaxed"><span class="text-neutral-800">${content}</span></li>`);
+        } else {
+            if (inUl) { output.push('</ul>'); inUl = false; }
+            if (inOl) { output.push('</ol>'); inOl = false; }
+            if (trimmed === '') {
+                output.push('<div class="h-2"></div>');
+            } else {
+                output.push(`<p class="leading-relaxed text-neutral-800">${trimmed}</p>`);
+            }
+        }
+    });
+
+    if (inUl) output.push('</ul>');
+    if (inOl) output.push('</ol>');
+
+    return output.join('');
+}
+
+const syncProductContextUI = () => {
+    const banner = $('[data-ai-product-banner]');
+    const nameEl = $('[data-ai-context-name]');
+    const priceEl = $('[data-ai-context-price]');
+
+    const activeProd = window.__BITMART_ACTIVE_PRODUCT;
+    if (currentAiProduct && activeProd && activeProd.slug === currentAiProduct) {
+        if (banner) {
+            banner.classList.remove('hidden');
+            banner.classList.add('flex');
+        }
+        if (nameEl) nameEl.textContent = activeProd.name;
+        if (priceEl) priceEl.textContent = `৳${Number(activeProd.price).toLocaleString('en-US')}`;
+    } else if (banner) {
+        banner.classList.add('hidden');
+        banner.classList.remove('flex');
+    }
+};
 
 const openAI = (prompt = '', productSlug = null, options = {}) => {
     const sheet = $('[data-ai-sheet]');
@@ -374,8 +439,12 @@ const openAI = (prompt = '', productSlug = null, options = {}) => {
 
     if (productSlug !== null) {
         currentAiProduct = productSlug;
+    } else if (!currentAiProduct && window.__BITMART_ACTIVE_PRODUCT) {
+        currentAiProduct = window.__BITMART_ACTIVE_PRODUCT.slug;
     }
+
     currentAiSurface = options.surface || (currentAiProduct ? 'product' : 'assistant');
+    syncProductContextUI();
 
     sheet.classList.remove('hidden');
     requestAnimationFrame(() => {
@@ -388,8 +457,9 @@ const openAI = (prompt = '', productSlug = null, options = {}) => {
         const messages = $('[data-ai-messages]');
         if (messages && messages.children.length <= 1) {
             const first = messages.firstElementChild;
+            const pName = window.__BITMART_ACTIVE_PRODUCT?.name || 'this product';
             if (first) {
-                first.textContent = "Hi! I'm BitMart AI. Ask me anything about this product (fit, sizing, fabric, or shipping), or try a question below.";
+                first.innerHTML = `Hi! I'm BitMart AI. You are viewing <strong class="font-semibold text-neutral-900">${pName}</strong>. You can ask me about sizes, colors, delivery, or say <strong class="font-semibold text-ai-700">"Order this product"</strong> to place an order!`;
             }
         }
     }
@@ -401,9 +471,117 @@ const closeAI = () => {
     $('[data-ai-backdrop]').style.opacity = '0';
     setTimeout(() => {
         sheet.classList.add('hidden');
-        currentAiProduct = null;
-        currentAiSurface = 'assistant';
     }, 200);
+};
+
+const toggleExpandAI = () => {
+    const win = $('[data-ai-window]');
+    const expandIcon = $('[data-icon-expand]');
+    const shrinkIcon = $('[data-icon-shrink]');
+    if (!win) return;
+
+    const isCompact = (win.dataset.mode || 'compact') === 'compact';
+    if (isCompact) {
+        win.dataset.mode = 'expanded';
+        win.classList.remove('lg:w-[420px]', 'lg:h-[620px]');
+        win.classList.add('lg:!w-[760px]', 'lg:!h-[740px]', 'lg:!max-h-[90vh]');
+        expandIcon?.classList.add('hidden');
+        shrinkIcon?.classList.remove('hidden');
+    } else {
+        win.dataset.mode = 'compact';
+        win.classList.remove('lg:!w-[760px]', 'lg:!h-[740px]', 'lg:!max-h-[90vh]');
+        win.classList.add('lg:w-[420px]', 'lg:h-[620px]');
+        shrinkIcon?.classList.add('hidden');
+        expandIcon?.classList.remove('hidden');
+    }
+};
+
+const minimizeAI = () => {
+    const sheet = $('[data-ai-sheet]');
+    const minBubble = $('[data-ai-minimized]');
+    const trigger = $('[data-ai-trigger]');
+    if (!sheet) return;
+
+    $('[data-ai-backdrop]').style.opacity = '0';
+    setTimeout(() => {
+        sheet.classList.add('hidden');
+        trigger?.classList.add('hidden');
+        minBubble?.classList.remove('hidden');
+        minBubble?.classList.add('flex');
+    }, 150);
+};
+
+const restoreAI = () => {
+    const minBubble = $('[data-ai-minimized]');
+    const trigger = $('[data-ai-trigger]');
+    minBubble?.classList.add('hidden');
+    minBubble?.classList.remove('flex');
+    trigger?.classList.remove('hidden');
+    openAI();
+};
+
+const toggleVoiceInput = () => {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+        toast('Voice input is not supported in this browser. Please use Chrome, Edge, or Safari.');
+        return;
+    }
+
+    const micBtn = $('[data-ai-mic]');
+    const micPulse = $('[data-mic-pulse]');
+
+    if (isVoiceRecording && speechRecognition) {
+        speechRecognition.stop();
+        return;
+    }
+
+    try {
+        speechRecognition = new SpeechRecognition();
+        speechRecognition.continuous = false;
+        speechRecognition.interimResults = false;
+        speechRecognition.lang = 'bn-BD';
+
+        speechRecognition.onstart = () => {
+            isVoiceRecording = true;
+            micPulse?.classList.remove('hidden');
+            micBtn?.classList.add('!border-error-500', '!bg-error-50', '!text-error-600');
+            toast('Listening... Speak now in Bangla or English');
+        };
+
+        speechRecognition.onresult = (e) => {
+            const transcript = e.results[0]?.[0]?.transcript;
+            if (transcript) {
+                const input = $('[data-ai-input]');
+                if (input) {
+                    input.value = transcript;
+                }
+                askAI(transcript);
+            }
+        };
+
+        speechRecognition.onerror = (e) => {
+            console.warn('Speech recognition error:', e.error);
+            if (e.error !== 'no-speech') {
+                toast(`Voice input error: ${e.error}`);
+            }
+            stopVoice();
+        };
+
+        speechRecognition.onend = () => {
+            stopVoice();
+        };
+
+        speechRecognition.start();
+    } catch (err) {
+        console.warn('Failed to start speech recognition', err);
+        stopVoice();
+    }
+
+    function stopVoice() {
+        isVoiceRecording = false;
+        micPulse?.classList.add('hidden');
+        micBtn?.classList.remove('!border-error-500', '!bg-error-50', '!text-error-600');
+    }
 };
 
 async function askAI(prompt, options = {}) {
@@ -439,11 +617,11 @@ async function askAI(prompt, options = {}) {
         loadEl.remove();
 
         const replyEl = document.createElement('div');
-        replyEl.className = 'max-w-[90%] space-y-2.5 rounded-2xl rounded-bl-md bg-ai-50 p-3.5 animate-fade-in-up border border-ai-100';
+        replyEl.className = 'max-w-[90%] space-y-2.5 rounded-2xl rounded-bl-md bg-ai-50 p-3.5 animate-fade-in-up border border-ai-100 shadow-2xs';
 
-        const textEl = document.createElement('p');
-        textEl.className = 'text-sm leading-relaxed text-neutral-800';
-        textEl.textContent = data.reply;
+        const textEl = document.createElement('div');
+        textEl.className = 'text-sm leading-relaxed text-neutral-800 space-y-1';
+        textEl.innerHTML = formatAiText(data.reply);
         replyEl.appendChild(textEl);
 
         if (Array.isArray(data.products) && data.products.length > 0) {
@@ -538,6 +716,36 @@ async function askAI(prompt, options = {}) {
             }, 1200);
         }
 
+        // Render Order Success Receipt Card if an order was created
+        const orderIdentifier = data.order_id || data.orderId;
+        if (orderIdentifier) {
+            const receiptCard = document.createElement('div');
+            receiptCard.className = 'mt-2.5 flex flex-col gap-2.5 rounded-xl border border-emerald-300 bg-emerald-50/80 p-3.5 text-neutral-900 animate-fade-in-up shadow-2xs';
+            receiptCard.innerHTML = `
+                <div class="flex items-center justify-between">
+                    <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="size-3.5"><polyline points="20 6 9 17 4 12"/></svg>
+                        Order Confirmed
+                    </span>
+                    <span class="font-mono text-xs font-bold text-emerald-950">${orderIdentifier}</span>
+                </div>
+                <p class="text-xs text-neutral-700">Your order has been recorded into BitMart's automated fulfillment pipeline!</p>
+                <div class="flex flex-wrap items-center gap-2 pt-1">
+                    <a href="/orders/${encodeURIComponent(orderIdentifier)}/success" class="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-800">
+                        <span>View Invoice</span>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="size-3.5"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                    </a>
+                    <button type="button" class="inline-flex items-center gap-1 rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-700 shadow-2xs transition hover:bg-neutral-50" data-track-btn="${orderIdentifier}">
+                        <span>Track Status</span>
+                    </button>
+                </div>
+            `;
+            receiptCard.querySelector('[data-track-btn]')?.addEventListener('click', () => {
+                askAI(`Track my order ${orderIdentifier}`);
+            });
+            replyEl.appendChild(receiptCard);
+        }
+
         if (Array.isArray(data.suggestions) && data.suggestions.length > 0) {
             const suggestionsContainer = $('[data-ai-suggestions]');
             if (suggestionsContainer) {
@@ -578,11 +786,33 @@ async function askAI(prompt, options = {}) {
 }
 
 const bindAI = () => {
+    // If on a product page, initialize currentAiProduct immediately
+    if (window.__BITMART_ACTIVE_PRODUCT?.slug) {
+        currentAiProduct = window.__BITMART_ACTIVE_PRODUCT.slug;
+    }
+
     $$('[data-ai-trigger]').forEach((b) => {
         b.addEventListener('click', () => openAI('', b.dataset.aiProduct || null));
     });
     $('[data-ai-close]')?.addEventListener('click', closeAI);
     $('[data-ai-backdrop]')?.addEventListener('click', closeAI);
+    $('[data-ai-expand]')?.addEventListener('click', toggleExpandAI);
+    $('[data-ai-minimize]')?.addEventListener('click', minimizeAI);
+    $('[data-ai-minimized]')?.addEventListener('click', restoreAI);
+
+    // Active product context banner buttons
+    $('[data-ai-order-active]')?.addEventListener('click', () => {
+        const p = window.__BITMART_ACTIVE_PRODUCT;
+        askAI(p ? `ei product order kore deu: ${p.name}` : 'I want to order this product');
+    });
+    $('[data-ai-context-clear]')?.addEventListener('click', () => {
+        currentAiProduct = null;
+        currentAiSurface = 'assistant';
+        syncProductContextUI();
+    });
+
+    // Voice input button
+    $('[data-ai-mic]')?.addEventListener('click', toggleVoiceInput);
 
     const input = $('[data-ai-input]');
     const send = $('[data-ai-send]');

@@ -1,5 +1,19 @@
 <x-layouts.app :title="$product['name'] . ' — BitMart'" :description="$product['short']">
 
+    <script>
+        window.__BITMART_ACTIVE_PRODUCT = {
+            id: {{ $product['id'] }},
+            name: @json($product['name']),
+            slug: @json($product['slug']),
+            price: {{ $product['price'] }},
+            stock: {{ $product['stock'] }},
+            icon: @json($product['icon'] ?? 'shopping-bag'),
+            image: @json($product['image'] ?? null),
+            sizes: @json($product['sizes'] ?? []),
+            colors: @json($product['colors'] ?? [])
+        };
+    </script>
+
     <div class="mx-auto w-full max-w-[1320px] px-4 py-6 md:px-6 lg:px-8 lg:py-10">
 
         <x-breadcrumb :items="[

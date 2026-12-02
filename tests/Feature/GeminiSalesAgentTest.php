@@ -282,3 +282,79 @@ test('gemini sales agent maintains multi-turn conversation history in session', 
         ->and($updatedHistory[2]['content'])->toBe('I prefer Navy color')
         ->and($updatedHistory[3]['content'])->toContain('Navy is a great choice');
 });
+
+test('track_order tool returns live status, items, carrier, and timeline by order number and phone', function () {
+    $tools = app(SalesAgentTools::class);
+    $product = Product::active()->firstOrFail();
+    $variant = $product->variants()->where('is_active', true)->where('stock', '>', 0)->firstOrFail();
+
+    // Create an order first
+    $orderResult = $tools->createOrder([
+        'customer_name' => 'Mehedi Hasan',
+        'phone' => '01811223344',
+        'address' => 'House 5, Road 2, Mirpur, Dhaka',
+        'items' => [
+            [
+                'product_id' => $product->id,
+                'variant_id' => $variant->id,
+                'quantity' => 1,
+            ],
+        ],
+        'payment_method' => 'cod',
+    ]);
+
+    $orderNumber = $orderResult['order_id'];
+
+    // Track by order number
+    $trackedByNumber = $tools->trackOrder($orderNumber);
+    expect($trackedByNumber['found'])->toBeTrue()
+        ->and($trackedByNumber['order_number'])->toBe($orderNumber)
+        ->and($trackedByNumber['status'])->toBe('pending')
+        ->and($trackedByNumber['payment_method'])->toBe('Cash on Delivery')
+        ->and($trackedByNumber['items'])->not->toBeEmpty()
+        ->and($trackedByNumber['carrier'])->toContain('Courier');
+
+    // Track by customer phone
+    $trackedByPhone = $tools->trackOrder('01811223344');
+    expect($trackedByPhone['found'])->toBeTrue()
+        ->and($trackedByPhone['order_number'])->toBe($orderNumber);
+
+    // Track non-existent
+    $notFound = $tools->trackOrder('BM-9999-9999');
+    expect($notFound['found'])->toBeFalse()
+        ->and($notFound['message'])->toContain('No order found');
+});
+
+test('product page context injects rich active product snapshot into gemini prompt', function () {
+    $product = Product::active()->with('variants')->firstOrFail();
+
+    Http::fake([
+        'https://generativelanguage.googleapis.com/*' => function ($request) use ($product) {
+            $body = $request->body();
+            // Verify that the prompt sent to Gemini contains ACTIVE PRODUCT CONTEXT and product name
+            expect($body)->toContain('ACTIVE PRODUCT CONTEXT')
+                ->and($body)->toContain($product->name);
+
+            return Http::response([
+                'candidates' => [
+                    [
+                        'content' => [
+                            'role' => 'model',
+                            'parts' => [
+                                ['text' => "Sure! You are ordering {$product->name}. Please provide your delivery address."],
+                            ],
+                        ],
+                    ],
+                ],
+            ]);
+        },
+    ]);
+
+    $response = $this->postJson(route('ai.chat'), [
+        'message' => 'ei product order kore deu',
+        'surface' => 'product',
+        'product' => $product->slug,
+    ])->assertOk();
+
+    expect($response->json('reply'))->toContain($product->name);
+});
