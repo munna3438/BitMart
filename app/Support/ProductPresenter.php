@@ -40,6 +40,9 @@ final class ProductPresenter
         ?Review $existingReview = null,
     ): array {
         $variants = $product->variants->where('is_active', true);
+        $sizes = $variants->pluck('size')->unique()->values()->all() ?: ['One size'];
+        $colors = $variants->pluck('color')->unique()->values()->all() ?: ['Default'];
+        $defaultVariant = $variants->firstWhere('stock', '>', 0) ?? $variants->first();
         $reviews = self::approvedReviews($product);
         $reviewCount = $reviews->count();
         $breakdown = collect([5, 4, 3, 2, 1])
@@ -69,8 +72,10 @@ final class ProductPresenter
             'short' => $product->short_description ?? '',
             'description' => $product->description ?? '',
             'highlights' => $product->highlights ?? [],
-            'sizes' => $variants->pluck('size')->unique()->values()->all() ?: ['One size'],
-            'colors' => $variants->pluck('color')->unique()->values()->all() ?: ['Default'],
+            'sizes' => $sizes,
+            'colors' => $colors,
+            'defaultSize' => $defaultVariant?->size ?? $sizes[0],
+            'defaultColor' => $defaultVariant?->color ?? $colors[0],
             'deliveryDays' => $product->delivery_days ?? '2–4 days',
             'delivery' => $product->delivery_note ?? 'Delivery across Bangladesh',
             'cod' => $product->cod_available,

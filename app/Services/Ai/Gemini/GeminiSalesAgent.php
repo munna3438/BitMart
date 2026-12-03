@@ -148,41 +148,52 @@ PROMPT;
             $content = $candidate['content'] ?? [];
             $parts = $content['parts'] ?? [];
 
-            // Check if model requested a function call
-            $functionCallPart = collect($parts)->first(fn ($p) => isset($p['functionCall']));
+            // Check if model requested one or more function calls
+            $functionCallParts = collect($parts)->filter(fn ($p) => isset($p['functionCall']))->values();
 
-            if ($functionCallPart) {
-                $call = $functionCallPart['functionCall'];
-                $funcName = (string) ($call['name'] ?? '');
-                $funcArgs = (array) ($call['args'] ?? []);
+            if ($functionCallParts->isNotEmpty()) {
+                $responseParts = [];
 
-                // Execute tool
-                $result = $this->tools->execute($funcName, $funcArgs);
+                foreach ($functionCallParts as $functionCallPart) {
+                    $call = $functionCallPart['functionCall'];
+                    $funcName = (string) ($call['name'] ?? '');
+                    $funcArgs = (array) ($call['args'] ?? []);
 
-                if (! empty($result['sslcommerz_payment_url'])) {
-                    $sslcommerzUrl = (string) $result['sslcommerz_payment_url'];
-                }
-                if (! empty($result['order_id'])) {
-                    $orderId = (string) $result['order_id'];
+                    try {
+                        $result = $this->tools->execute($funcName, $funcArgs);
+                    } catch (\Throwable $e) {
+                        Log::warning('AI tool execution failed', [
+                            'tool' => $funcName,
+                            'error' => $e->getMessage(),
+                        ]);
+                        $result = ['error' => 'Could not complete that action right now. Please try again.'];
+                    }
+
+                    if (! empty($result['sslcommerz_payment_url'])) {
+                        $sslcommerzUrl = (string) $result['sslcommerz_payment_url'];
+                    }
+                    if (! empty($result['order_id'])) {
+                        $orderId = (string) $result['order_id'];
+                    }
+
+                    $responseParts[] = [
+                        'functionResponse' => [
+                            'name' => $funcName,
+                            'response' => $result,
+                        ],
+                    ];
                 }
 
                 // Append model's functionCall turn
                 $contents[] = [
                     'role' => 'model',
-                    'parts' => [$functionCallPart],
+                    'parts' => $functionCallParts->all(),
                 ];
 
                 // Append function response turn
                 $contents[] = [
                     'role' => 'user',
-                    'parts' => [
-                        [
-                            'functionResponse' => [
-                                'name' => $funcName,
-                                'response' => $result,
-                            ],
-                        ],
-                    ],
+                    'parts' => $responseParts,
                 ];
 
                 continue;

@@ -127,7 +127,7 @@
                                     data-delivery-option
                                     data-charge="{{ $method['charge'] }}"
                                     @if ($method['freeOver'] !== null) data-free-over="{{ $method['freeOver'] }}" @endif
-                                    @checked($loop->first)
+                                    @checked(old('delivery_method') ? old('delivery_method') === $method['value'] : $loop->first)
                                     class="mt-0.5 size-4 shrink-0 accent-primary-700"
                                 >
                                 <span class="flex min-w-0 flex-1 items-start gap-3">

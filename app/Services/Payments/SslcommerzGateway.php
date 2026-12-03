@@ -60,7 +60,7 @@ final class SslcommerzGateway
                 return (string) $data['GatewayPageURL'];
             }
 
-            if ($this->isSandbox() && ! $response->successful()) {
+            if ($this->isSandbox()) {
                 return $this->fallbackToSandbox($payment);
             }
 

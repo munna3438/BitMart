@@ -312,6 +312,7 @@ test('track_order tool returns live status, items, carrier, and timeline by orde
         ->and($trackedByNumber['status'])->toBe('pending')
         ->and($trackedByNumber['payment_method'])->toBe('Cash on Delivery')
         ->and($trackedByNumber['items'])->not->toBeEmpty()
+        ->and($trackedByNumber['items'][0])->toContain($product->name)
         ->and($trackedByNumber['carrier'])->toContain('Courier');
 
     // Track by customer phone
@@ -357,4 +358,32 @@ test('product page context injects rich active product snapshot into gemini prom
     ])->assertOk();
 
     expect($response->json('reply'))->toContain($product->name);
+});
+
+test('create_order handles online payment failure gracefully without crashing', function () {
+    config()->set('bitmart.payments.sslcommerz.enabled', false);
+
+    $tools = app(SalesAgentTools::class);
+    $product = Product::active()->firstOrFail();
+    $variant = $product->variants()->where('is_active', true)->where('stock', '>', 0)->firstOrFail();
+
+    $result = $tools->createOrder([
+        'customer_name' => 'Rashedul Islam',
+        'phone' => '01799887766',
+        'address' => 'House 12, Road 5, Dhanmondi, Dhaka',
+        'items' => [
+            [
+                'product_id' => $product->id,
+                'variant_id' => $variant->id,
+                'quantity' => 1,
+            ],
+        ],
+        'payment_method' => 'online',
+    ]);
+
+    expect($result['success'])->toBeFalse()
+        ->and($result)->toHaveKeys(['order_number', 'retry_url', 'error']);
+
+    $order = Order::where('number', $result['order_number'])->firstOrFail();
+    expect($order->payments()->firstOrFail()->status->value)->toBe('failed');
 });

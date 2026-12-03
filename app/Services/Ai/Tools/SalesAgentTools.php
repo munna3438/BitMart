@@ -18,6 +18,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use RuntimeException;
 
 final class SalesAgentTools
 {
@@ -329,9 +330,9 @@ final class SalesAgentTools
 
         $items = $order->items->map(function ($item) {
             $variant = array_filter([$item->size, $item->color]);
-            $variantStr = ! empty($variant) ? ' (' . implode(', ', $variant) . ')' : '';
+            $variantStr = ! empty($variant) ? ' ('.implode(', ', $variant).')' : '';
 
-            return "{$item->name}{$variantStr} x {$item->quantity}";
+            return "{$item->product_name}{$variantStr} x {$item->quantity}";
         })->values()->all();
 
         $history = $order->statusHistories->map(function ($h) {
@@ -466,7 +467,7 @@ final class SalesAgentTools
         $guestToken = $user ? null : Str::random(48);
         $customerEmail = $email ?: ($user?->email ?? "{$phone}@guest.bitmart.test");
 
-        return DB::transaction(function () use (
+        $order = DB::transaction(function () use (
             $user,
             $guestToken,
             $paymentMethod,
@@ -481,8 +482,7 @@ final class SalesAgentTools
             $area,
             $district,
             $resolvedLines,
-            $isDhaka
-        ): array {
+        ): Order {
             $order = Order::create([
                 'number' => 'TMP-'.Str::uuid(),
                 'user_id' => $user?->id,
@@ -554,6 +554,8 @@ final class SalesAgentTools
 
             $this->inventory->commitSale($order, $inventoryLines, $user);
 
+            $this->payments->createForOrder($order, $paymentMethod);
+
             // Save to session so user can view / track their order
             session()->put('last_order_number', $order->number);
             if ($order->guest_token !== null) {
@@ -569,38 +571,54 @@ final class SalesAgentTools
                 }
             });
 
-            // Handle payment return
-            if ($paymentMethod === PaymentMethod::Cod) {
-                $this->payments->createForOrder($order, PaymentMethod::Cod);
+            return $order;
+        });
 
-                return [
-                    'success' => true,
-                    'order_id' => $order->number,
-                    'payment_method' => 'cod',
-                    'subtotal' => $subtotal,
-                    'delivery_charge' => $deliveryCharge,
-                    'total' => $total,
-                    'currency' => 'BDT',
-                    'estimated_delivery' => $isDhaka ? '1–3 business days' : '2–5 business days',
-                    'message' => "Order #{$order->number} placed successfully with Cash on Delivery.",
-                ];
-            }
-
-            // Online Payment with SSLCommerz
-            $paymentUrl = $this->payments->startOnlinePayment($order);
-
+        // Handle payment return outside the transaction so payment initiation failures
+        // don't crash the endpoint or lose the saved order record.
+        if ($paymentMethod === PaymentMethod::Cod) {
             return [
                 'success' => true,
                 'order_id' => $order->number,
-                'payment_method' => 'online',
+                'payment_method' => 'cod',
                 'subtotal' => $subtotal,
                 'delivery_charge' => $deliveryCharge,
                 'total' => $total,
                 'currency' => 'BDT',
-                'sslcommerz_payment_url' => $paymentUrl,
-                'message' => "Order #{$order->number} created. Customer must be redirected to SSLCommerz to complete payment.",
+                'estimated_delivery' => $isDhaka ? '1–3 business days' : '2–5 business days',
+                'message' => "Order #{$order->number} placed successfully with Cash on Delivery.",
             ];
-        });
+        }
+
+        try {
+            $paymentUrl = $this->payments->startOnlinePayment($order);
+        } catch (RuntimeException $exception) {
+            $payment = $order->payments()->latest()->first();
+
+            if ($payment) {
+                $this->payments->markFailed($payment);
+            }
+
+            return [
+                'success' => false,
+                'order_number' => $order->number,
+                'payment_method' => 'online',
+                'retry_url' => route('order.failed', $order->number),
+                'error' => $exception->getMessage(),
+            ];
+        }
+
+        return [
+            'success' => true,
+            'order_id' => $order->number,
+            'payment_method' => 'online',
+            'subtotal' => $subtotal,
+            'delivery_charge' => $deliveryCharge,
+            'total' => $total,
+            'currency' => 'BDT',
+            'sslcommerz_payment_url' => $paymentUrl,
+            'message' => "Order #{$order->number} created. Customer must be redirected to SSLCommerz to complete payment.",
+        ];
     }
 
     /**
@@ -649,7 +667,11 @@ final class SalesAgentTools
 
     private function resolveArea(string $address, string $district): string
     {
-        $parts = array_map('trim', explode(',', $address));
+        $parts = array_values(array_filter(
+            array_map('trim', explode(',', $address)),
+            fn (string $part): bool => $part !== '',
+        ));
+
         if (count($parts) > 1) {
             return $parts[count($parts) - 2];
         }
@@ -662,11 +684,11 @@ final class SalesAgentTools
      */
     private function resolveVariant(Product $product, array $item): ?ProductVariant
     {
-        if (! empty($item['variant_id'])) {
-            return $product->variants->firstWhere('id', (int) $item['variant_id']);
-        }
-
         $activeVariants = $product->variants->where('is_active', true);
+
+        if (! empty($item['variant_id'])) {
+            return $activeVariants->firstWhere('id', (int) $item['variant_id']);
+        }
 
         $size = filled($item['size'] ?? null) ? trim((string) $item['size']) : null;
         $color = filled($item['color'] ?? null) ? trim((string) $item['color']) : null;

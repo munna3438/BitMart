@@ -54,6 +54,16 @@ class StoreOrderRequest extends FormRequest
 
     private function digits(mixed $value): string
     {
-        return is_string($value) ? (preg_replace('/\D+/', '', $value) ?: '') : '';
+        if (! is_string($value)) {
+            return '';
+        }
+
+        $digits = preg_replace('/\D+/', '', $value) ?: '';
+
+        if (strlen($digits) === 13 && str_starts_with($digits, '8801')) {
+            $digits = substr($digits, 2);
+        }
+
+        return $digits;
     }
 }

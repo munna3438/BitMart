@@ -677,7 +677,7 @@ async function askAI(prompt, options = {}) {
                                 method: 'POST',
                                 body: { product: prod.slug, quantity: 1 },
                             });
-                            updateCounters({ cart: res.count });
+                            setCartCount(res.count);
                             toast(`${prod.name} added to cart`);
                         } catch (err) {
                             toast(err.message || 'Could not add to cart');
@@ -716,20 +716,28 @@ async function askAI(prompt, options = {}) {
             }, 1200);
         }
 
-        // Render Order Success Receipt Card if an order was created
+        // Render Order Receipt Card if an order was created
         const orderIdentifier = data.order_id || data.orderId;
         if (orderIdentifier) {
+            const awaitingPayment = Boolean(data.sslcommerz_payment_url);
+            const badgeText = awaitingPayment ? 'Awaiting Payment' : 'Order Confirmed';
+            const badgeClass = awaitingPayment
+                ? 'bg-amber-100 text-amber-800'
+                : 'bg-emerald-100 text-emerald-800';
+            const cardSubtitle = awaitingPayment
+                ? 'Your order has been created. Complete payment via SSLCommerz to confirm it.'
+                : "Your order has been recorded into BitMart's automated fulfillment pipeline!";
             const receiptCard = document.createElement('div');
             receiptCard.className = 'mt-2.5 flex flex-col gap-2.5 rounded-xl border border-emerald-300 bg-emerald-50/80 p-3.5 text-neutral-900 animate-fade-in-up shadow-2xs';
             receiptCard.innerHTML = `
                 <div class="flex items-center justify-between">
-                    <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
+                    <span class="inline-flex items-center gap-1.5 rounded-full ${badgeClass} px-2.5 py-0.5 text-xs font-bold">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="size-3.5"><polyline points="20 6 9 17 4 12"/></svg>
-                        Order Confirmed
+                        ${badgeText}
                     </span>
                     <span class="font-mono text-xs font-bold text-emerald-950">${orderIdentifier}</span>
                 </div>
-                <p class="text-xs text-neutral-700">Your order has been recorded into BitMart's automated fulfillment pipeline!</p>
+                <p class="text-xs text-neutral-700">${cardSubtitle}</p>
                 <div class="flex flex-wrap items-center gap-2 pt-1">
                     <a href="/orders/${encodeURIComponent(orderIdentifier)}/success" class="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-800">
                         <span>View Invoice</span>
@@ -1229,7 +1237,7 @@ const bindCheckout = () => {
     paymentOptions.forEach((option) => option.addEventListener('change', applyPayment));
 
     const showError = (field, message) => {
-        const target = $(`[data-error="${field}"]`);
+        const target = $(`[data-error="${field.name}"]`);
         if (target) {
             target.textContent = message;
             target.classList.remove('hidden');
@@ -1270,8 +1278,8 @@ const bindCheckout = () => {
                 firstInvalid = firstInvalid || field;
             } else if (field.name === 'phone' || field.name === 'address_phone') {
                 const digits = value.replace(/\D/g, '');
-                if (digits.length < 10 || digits.length > 14) {
-                    showError(field, 'Enter a valid Bangladeshi phone number.');
+                if (!/^(?:88)?01[3-9]\d{8}$/.test(digits)) {
+                    showError(field, 'Enter a valid 11-digit Bangladeshi phone number (e.g. 01712345678).');
                     firstInvalid = firstInvalid || field;
                 } else {
                     clearError(field);
@@ -1284,29 +1292,39 @@ const bindCheckout = () => {
         return firstInvalid;
     };
 
-    $$('[data-place-order]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-            const invalid = validate();
+    const submitCheckout = () => {
+        const invalid = validate();
 
-            if (invalid) {
-                invalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                invalid.focus({ preventScroll: true });
-                toast('Please complete the highlighted fields', 'info');
-                return;
-            }
+        if (invalid) {
+            invalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            invalid.focus({ preventScroll: true });
+            toast('Please complete the highlighted fields', 'info');
+            return;
+        }
 
-            $$('[data-place-order]').forEach((button) => {
-                button.disabled = true;
-                button.setAttribute('aria-busy', 'true');
-            });
-
-            form.submit();
+        $$('[data-place-order]').forEach((button) => {
+            button.disabled = true;
+            button.setAttribute('aria-busy', 'true');
         });
+
+        form.submit();
+    };
+
+    $$('[data-place-order]').forEach((btn) => {
+        btn.addEventListener('click', submitCheckout);
     });
 
-    form.addEventListener('input', (e) => {
-        if (e.target.matches('[required]')) clearError(e.target);
+    form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        submitCheckout();
     });
+
+    const handleFieldChange = (e) => {
+        if (e.target.matches('[required]')) clearError(e.target);
+    };
+
+    form.addEventListener('input', handleFieldChange);
+    form.addEventListener('change', handleFieldChange);
 
     applyDelivery();
     applyPayment();

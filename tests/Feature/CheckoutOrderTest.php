@@ -261,3 +261,65 @@ test('stock movements are recorded for every sold line', function () {
         ->and(StockMovement::firstOrFail()->quantity)->toBe(-3)
         ->and(Payment::count())->toBe(1);
 });
+
+test('manual cod checkout succeeds even when mail transport fails', function () {
+    config()->set('bitmart.notifications.mail', true);
+    config()->set('mail.default', 'smtp');
+    config()->set('mail.mailers.smtp.host', '127.0.0.1');
+    config()->set('mail.mailers.smtp.port', 59999);
+
+    $product = Product::where('slug', 'mens-casual-shirt')->firstOrFail();
+    $variant = $product->variants()->where('stock', '>=', 1)->firstOrFail();
+
+    $response = $this->postJson(route('cart.items.store'), [
+        'product' => $product->slug,
+        'size' => $variant->size,
+        'color' => $variant->color,
+        'quantity' => 1,
+    ])->assertOk();
+
+    rememberCheckoutSession($this, $response);
+
+    $checkout = $this->post(route('checkout.store'), checkoutPayload());
+    $order = Order::firstOrFail();
+
+    $checkout->assertRedirect(route('order.success', $order->number));
+    expect($order->payment_status)->toBe(PaymentStatus::Pending);
+});
+
+test('manual checkout normalizes +8801 phone numbers', function () {
+    $product = Product::where('slug', 'mens-casual-shirt')->firstOrFail();
+    $variant = $product->variants()->where('stock', '>=', 1)->firstOrFail();
+
+    $response = $this->postJson(route('cart.items.store'), [
+        'product' => $product->slug,
+        'size' => $variant->size,
+        'color' => $variant->color,
+        'quantity' => 1,
+    ])->assertOk();
+
+    rememberCheckoutSession($this, $response);
+
+    $this->post(route('checkout.store'), checkoutPayload([
+        'phone' => '+8801712-345678',
+        'address_phone' => '8801812345678',
+    ]))->assertRedirect();
+
+    $order = Order::with('address')->firstOrFail();
+
+    expect($order->customer_phone)->toBe('01712345678')
+        ->and($order->address->phone)->toBe('01812345678');
+});
+
+test('product page defaults to an in-stock variant when first variant is out of stock', function () {
+    $product = Product::where('slug', 'premium-cotton-t-shirt')->with('variants')->firstOrFail();
+    $first = $product->variants->first();
+    $first->update(['stock' => 0]);
+
+    $available = $product->variants()->where('is_active', true)->where('stock', '>', 0)->firstOrFail();
+
+    $this->get(route('products.show', $product->slug))
+        ->assertOk()
+        ->assertSee('Colour: <span data-color-label class="font-medium text-neutral-600">'.$available->color.'</span>', false)
+        ->assertSee('Size: <span data-size-label class="font-medium text-neutral-600">'.$available->size.'</span>', false);
+});

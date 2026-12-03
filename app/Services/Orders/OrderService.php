@@ -4,6 +4,7 @@ namespace App\Services\Orders;
 
 use App\Enums\OrderStatus;
 use App\Enums\PaymentMethod;
+use App\Enums\PaymentStatus;
 use App\Models\Coupon;
 use App\Models\Order;
 use App\Models\ProductVariant;
@@ -63,6 +64,7 @@ final class OrderService
                 'user_id' => $user?->id,
                 'guest_token' => $guestToken,
                 'status' => OrderStatus::Pending,
+                'payment_status' => PaymentStatus::Pending,
                 'payment_method' => $paymentMethod,
                 'delivery_method' => $data['delivery_method'],
                 'currency' => 'BDT',

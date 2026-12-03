@@ -428,6 +428,12 @@ ddev artisan route:list
 
 ## Change Log
 
+- **2026-12-04** — Fixed manual checkout, online payment, and AI chat order issues:
+  - Caught mail/SMS transport exceptions inside `OrderNotifier` (`orderPlaced` and `statusChanged`) so manual checkout (`OrderService::place`) and SSLCommerz confirmation (`OrderLifecycleService::confirm`) never crash with 500 errors when SMTP (`127.0.0.1:1025`) is unavailable; explicitly set `payment_status` to `PaymentStatus::Pending` on `OrderService::place`.
+  - Normalized `+8801...`/`8801...` mobile numbers in `StoreOrderRequest::digits()`, fixed `resources/js/app.js` `bindCheckout` (`showError` selector `[data-error="${field.name}"]`, BD phone regex, `<select>` `change` listener, form `submit` validation), and preserved `old('delivery_method')` in `checkout.blade.php`.
+  - Defaulted `ProductPresenter::detail()` and `product.blade.php` to the first active in-stock variant (`defaultSize`/`defaultColor`).
+  - Hardened `SslcommerzGateway::initiate` sandbox fallback when sandbox API returns non-SUCCESS, moved `SalesAgentTools::createOrder` online payment initiation outside `DB::transaction` with `RuntimeException` handling, fixed `OrderItem` `product_name` in `SalesAgentTools::trackOrder`, fixed `setCartCount` and `Awaiting Payment` receipt state in `resources/js/app.js`, and added multi-tool-call handling in `GeminiSalesAgent`.
+
 - **2026-11-26** — Upgraded AI Chatbot to full AI Sales & Order Agent using Google Gemini API (`gemini-2.5-flash`):
   Implemented `GeminiSalesAgent` with the exact system instruction persona, multi-turn tool execution loop,
   and registered 3 database-grounded tools in `SalesAgentTools`: `search_products(query, max_price)`,

@@ -225,3 +225,86 @@ test('an unconfigured gateway fails checkout safely', function () {
     expect($order->payment_status)->toBe(PaymentStatus::Failed)
         ->and($order->payments()->firstOrFail()->status)->toBe(PaymentStatus::Failed);
 });
+
+test('sandbox mode falls back to in-app sandbox page when gateway returns failed response', function () {
+    enableBitmartSslcommerz();
+
+    Http::fake([
+        '*gwprocess*' => Http::response([
+            'status' => 'FAILED',
+            'failedreason' => 'Store Credential Error',
+        ]),
+    ]);
+
+    $product = Product::where('slug', 'mens-casual-shirt')->firstOrFail();
+    $variant = $product->variants()->where('stock', '>', 0)->firstOrFail();
+
+    $response = $this->postJson(route('cart.items.store'), [
+        'product' => $product->slug,
+        'size' => $variant->size,
+        'color' => $variant->color,
+        'quantity' => 1,
+    ])->assertOk();
+
+    rememberPaymentSession($this, $response);
+
+    $checkout = $this->post(route('checkout.store'), [
+        'name' => 'Arif Hossain',
+        'email' => 'arif@example.com',
+        'phone' => '01712345678',
+        'address_phone' => '01712345678',
+        'address' => 'House 42, Road 7, Dhanmondi',
+        'area' => 'Dhanmondi',
+        'district' => 'Dhaka',
+        'delivery_method' => 'standard',
+        'payment_method' => 'sslcommerz',
+    ]);
+
+    $payment = Payment::firstOrFail();
+    $order = Order::firstOrFail();
+
+    $checkout->assertRedirect(route('payments.sslcommerz.sandbox', $payment->transaction_id));
+
+    $this->post(route('payments.sslcommerz.success'), [
+        'tran_id' => $payment->transaction_id,
+        'val_id' => 'VAL-SANDBOX-TEST123',
+        'amount' => number_format($payment->amount, 2, '.', ''),
+        'currency' => 'BDT',
+    ])->assertRedirect(route('order.success', $order->number));
+
+    expect($order->fresh()->status)->toBe(OrderStatus::Confirmed)
+        ->and($payment->fresh()->status)->toBe(PaymentStatus::Paid);
+});
+
+test('sslcommerz success confirmation succeeds even when mail transport fails', function () {
+    enableBitmartSslcommerz();
+    config()->set('bitmart.notifications.mail', true);
+    config()->set('mail.default', 'smtp');
+    config()->set('mail.mailers.smtp.host', '127.0.0.1');
+    config()->set('mail.mailers.smtp.port', 59999);
+
+    Http::fake(['*gwprocess*' => Http::response([
+        'status' => 'SUCCESS',
+        'GatewayPageURL' => 'https://gateway.test/pay',
+    ])]);
+
+    $order = placeBitmartOnlineOrder($this);
+    $payment = Payment::firstOrFail();
+
+    Http::fake(['*validationserverAPI*' => Http::response([
+        'status' => 'VALID',
+        'val_id' => 'VAL-MAIL-FAIL',
+        'amount' => $order->total,
+        'currency' => 'BDT',
+    ])]);
+
+    $this->post(route('payments.sslcommerz.success'), [
+        'tran_id' => $payment->transaction_id,
+        'val_id' => 'VAL-MAIL-FAIL',
+        'amount' => $order->total,
+        'currency' => 'BDT',
+    ])->assertRedirect(route('order.success', $order->number));
+
+    expect($order->fresh()->status)->toBe(OrderStatus::Confirmed)
+        ->and($payment->fresh()->status)->toBe(PaymentStatus::Paid);
+});

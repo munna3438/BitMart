@@ -132,14 +132,14 @@
                         @endphp
                         <div class="mt-6">
                             <div class="flex items-center justify-between">
-                                <p class="text-sm font-semibold text-neutral-900">Colour: <span data-color-label class="font-medium text-neutral-600">{{ $product['colors'][0] }}</span></p>
+                                <p class="text-sm font-semibold text-neutral-900">Colour: <span data-color-label class="font-medium text-neutral-600">{{ $product['defaultColor'] ?? $product['colors'][0] }}</span></p>
                             </div>
                             <div class="mt-2.5 flex flex-wrap gap-2">
                                 @foreach ($product['colors'] as $index => $color)
                                     <button
                                         type="button"
                                         data-color-option="{{ $color }}"
-                                        @if ($loop->first) data-selected="true" @endif
+                                        @if (($product['defaultColor'] ?? $product['colors'][0]) === $color) data-selected="true" @endif
                                         class="inline-flex h-10 items-center gap-2 rounded-md border border-neutral-300 px-3.5 text-sm font-medium text-neutral-700 transition hover:border-neutral-400 data-[selected=true]:border-primary-600 data-[selected=true]:bg-primary-50 data-[selected=true]:text-primary-800"
                                     >
                                         <span class="size-3.5 rounded-full border border-neutral-300 {{ $swatches[$index % count($swatches)] }}"></span>
@@ -152,7 +152,7 @@
                         {{-- Sizes --}}
                         <div class="mt-6">
                             <div class="flex items-center justify-between">
-                                <p class="text-sm font-semibold text-neutral-900">Size: <span data-size-label class="font-medium text-neutral-600">{{ $product['sizes'][0] }}</span></p>
+                                <p class="text-sm font-semibold text-neutral-900">Size: <span data-size-label class="font-medium text-neutral-600">{{ $product['defaultSize'] ?? $product['sizes'][0] }}</span></p>
                                 <button type="button" class="text-xs font-semibold text-primary-700 transition hover:text-primary-800 hover:underline">Size guide</button>
                             </div>
                             <div class="mt-2.5 flex flex-wrap gap-2">
@@ -160,7 +160,7 @@
                                     <button
                                         type="button"
                                         data-size-option="{{ $size }}"
-                                        @if ($loop->first) data-selected="true" @endif
+                                        @if (($product['defaultSize'] ?? $product['sizes'][0]) === $size) data-selected="true" @endif
                                         class="inline-flex h-10 min-w-12 items-center justify-center rounded-md border border-neutral-300 px-3.5 text-sm font-medium text-neutral-700 transition hover:border-neutral-400 data-[selected=true]:border-primary-600 data-[selected=true]:bg-primary-50 data-[selected=true]:text-primary-800"
                                     >
                                         {{ $size }}
