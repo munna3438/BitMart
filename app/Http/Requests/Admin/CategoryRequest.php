@@ -27,6 +27,8 @@ class CategoryRequest extends FormRequest
             'parent_id' => ['nullable', 'integer', 'exists:categories,id', Rule::notIn(array_filter([$category?->id]))],
             'icon' => ['nullable', 'string', 'max:50'],
             'image' => ['nullable', 'string', 'max:255'],
+            'image_file' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp,avif', 'max:4096'],
+            'remove_image' => ['nullable', 'boolean'],
             'sort_order' => ['nullable', 'integer', 'min:0', 'max:9999'],
             'is_active' => ['nullable', 'boolean'],
         ];
@@ -38,6 +40,7 @@ class CategoryRequest extends FormRequest
             'slug' => filled($this->input('slug')) ? str($this->input('slug'))->slug()->value() : null,
             'sort_order' => $this->input('sort_order') ?? 0,
             'is_active' => $this->boolean('is_active'),
+            'remove_image' => $this->boolean('remove_image'),
         ]);
     }
 }

@@ -18,13 +18,23 @@ test('the homepage renders', function () {
 
 test('a product page renders with its details', function () {
     $product = Product::where('slug', 'premium-cotton-t-shirt')->firstOrFail();
+    $product->images()->create([
+        'path' => 'assets/images/woman-product-2.jpeg',
+        'alt' => 'Back view',
+        'sort_order' => 1,
+        'is_primary' => false,
+    ]);
+    $product->variants()->where('color', 'Navy')->update(['color_hex' => '#1E3A8A']);
 
     $this->get(route('products.show', $product->slug))
         ->assertOk()
         ->assertSee($product->name)
         ->assertSee('৳'.number_format($product->price))
         ->assertSee('Add to Cart', escape: false)
-        ->assertSee('Ratings &amp; reviews', escape: false);
+        ->assertSee('Ratings &amp; reviews', escape: false)
+        ->assertSee('data-pdp-lightbox', escape: false)
+        ->assertSee('data-pdp-thumb="1"', escape: false)
+        ->assertSee('background-color: #1E3A8A', escape: false);
 });
 
 test('an unknown product returns 404', function () {

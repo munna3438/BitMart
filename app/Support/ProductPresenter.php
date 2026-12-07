@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Enums\ReviewStatus;
 use App\Models\Product;
+use App\Models\ProductImage;
 use App\Models\Review;
 use Illuminate\Support\Collection;
 
@@ -42,6 +43,20 @@ final class ProductPresenter
         $variants = $product->variants->where('is_active', true);
         $sizes = $variants->pluck('size')->unique()->values()->all() ?: ['One size'];
         $colors = $variants->pluck('color')->unique()->values()->all() ?: ['Default'];
+        $colorSwatches = collect($colors)->map(fn (string $color): array => [
+            'name' => $color,
+            'hex' => ColorPalette::resolveHex(
+                $color,
+                $variants->firstWhere('color', $color)?->color_hex,
+            ),
+        ])->all();
+        $images = $product->images
+            ->sortBy([
+                ['is_primary', 'desc'],
+                ['sort_order', 'asc'],
+                ['id', 'asc'],
+            ])
+            ->values();
         $defaultVariant = $variants->firstWhere('stock', '>', 0) ?? $variants->first();
         $reviews = self::approvedReviews($product);
         $reviewCount = $reviews->count();
@@ -64,7 +79,14 @@ final class ProductPresenter
             'rating' => (float) $product->rating_avg,
             'reviews' => $product->rating_count,
             'icon' => $product->icon,
-            'image' => $product->image,
+            'image' => $images->first()?->path ?? $product->image,
+            'images' => $images->map(fn (ProductImage $img): array => [
+                'id' => $img->id,
+                'url' => asset($img->path),
+                'path' => $img->path,
+                'alt' => $img->alt ?: $product->name,
+                'isPrimary' => (bool) $img->is_primary,
+            ])->all(),
             'tint' => $product->tint,
             'badge' => $product->badge,
             'stock' => $product->stock,
@@ -74,6 +96,7 @@ final class ProductPresenter
             'highlights' => $product->highlights ?? [],
             'sizes' => $sizes,
             'colors' => $colors,
+            'colorSwatches' => $colorSwatches,
             'defaultSize' => $defaultVariant?->size ?? $sizes[0],
             'defaultColor' => $defaultVariant?->color ?? $colors[0],
             'deliveryDays' => $product->delivery_days ?? '2–4 days',

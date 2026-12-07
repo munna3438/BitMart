@@ -25,17 +25,37 @@
         <div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-12 xl:grid-cols-[minmax(0,1fr)_440px]">
 
             {{-- Gallery --}}
-            <div class="lg:col-start-1 lg:row-start-1">
+            @php
+                $galleryImages = $product['images'] ?? [];
+                if ($galleryImages === [] && ! empty($product['image'])) {
+                    $galleryImages = [[
+                        'id' => 0,
+                        'url' => asset($product['image']),
+                        'path' => $product['image'],
+                        'alt' => $product['name'],
+                        'isPrimary' => true,
+                    ]];
+                }
+            @endphp
+            <div class="lg:col-start-1 lg:row-start-1" data-pdp-gallery data-gallery-images='@json($galleryImages)'>
                 <div class="relative overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-xs">
-                    <div class="relative flex aspect-[4/3] items-center justify-center {{ isset($product['image']) && $product['image'] ? 'bg-neutral-50' : 'bg-primary-50 text-primary-700' }}">
-                        @if(isset($product['image']) && $product['image'])
-                            <img src="{{ asset($product['image']) }}" alt="{{ $product['name'] }}" class="h-full w-full object-cover">
+                    <div
+                        data-pdp-stage
+                        class="relative flex aspect-[4/3] items-center justify-center overflow-hidden {{ $galleryImages !== [] ? 'bg-neutral-50' : 'bg-primary-50 text-primary-700' }}"
+                    >
+                        @if ($galleryImages !== [])
+                            <img
+                                src="{{ $galleryImages[0]['url'] }}"
+                                alt="{{ $galleryImages[0]['alt'] }}"
+                                data-pdp-main-img
+                                class="h-full w-full cursor-zoom-in object-contain transition-transform duration-200 ease-out"
+                            >
                         @else
                             <x-icon :name="$product['icon']" class="size-32 opacity-80" />
                         @endif
 
                         @if ($product['badge'])
-                            <span class="absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-neutral-800 shadow-sm">
+                            <span class="pointer-events-none absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-neutral-800 shadow-sm">
                                 <x-icon name="star" filled class="size-3.5 text-warning-500" />
                                 {{ $product['badge'] }}
                             </span>
@@ -48,7 +68,7 @@
                             data-wishlist-product="{{ $product['slug'] }}"
                             @if ($wishlisted) data-wishlisted="true" @endif
                             @class([
-                                'absolute right-4 top-4 inline-flex size-10 items-center justify-center rounded-full shadow-xs backdrop-blur transition hover:text-error-600',
+                                'absolute right-4 top-4 z-10 inline-flex size-10 items-center justify-center rounded-full shadow-xs backdrop-blur transition hover:text-error-600',
                                 'bg-white/90 text-neutral-500' => ! $wishlisted,
                                 'bg-white text-error-600' => $wishlisted,
                             ])
@@ -56,32 +76,119 @@
                         >
                             <x-icon name="heart" filled class="size-5" />
                         </button>
+
+                        @if ($galleryImages !== [])
+                            @if (count($galleryImages) > 1)
+                                <button
+                                    type="button"
+                                    data-pdp-prev
+                                    aria-label="Previous image"
+                                    class="absolute left-3 top-1/2 z-10 inline-flex size-9 -translate-y-1/2 items-center justify-center rounded-full border border-neutral-200 bg-white/90 text-neutral-700 shadow-xs transition hover:bg-white"
+                                >
+                                    <x-icon name="chevron-left" class="size-4.5" />
+                                </button>
+                                <button
+                                    type="button"
+                                    data-pdp-next
+                                    aria-label="Next image"
+                                    class="absolute right-3 top-1/2 z-10 inline-flex size-9 -translate-y-1/2 items-center justify-center rounded-full border border-neutral-200 bg-white/90 text-neutral-700 shadow-xs transition hover:bg-white"
+                                >
+                                    <x-icon name="chevron-right" class="size-4.5" />
+                                </button>
+                                <span data-pdp-counter class="pointer-events-none absolute bottom-3 left-3 rounded-full bg-neutral-900/70 px-2.5 py-1 text-[11px] font-semibold tabular-nums text-white backdrop-blur-xs">
+                                    1 / {{ count($galleryImages) }}
+                                </span>
+                            @endif
+
+                            <button
+                                type="button"
+                                data-pdp-zoom-btn
+                                aria-label="Zoom image"
+                                class="absolute bottom-3 right-3 z-10 inline-flex h-8 items-center gap-1.5 rounded-full border border-neutral-200 bg-white/90 px-3 text-xs font-semibold text-neutral-700 shadow-xs backdrop-blur-xs transition hover:bg-white hover:text-primary-700"
+                            >
+                                <x-icon name="zoom-in" class="size-3.5" />
+                                <span>Zoom</span>
+                            </button>
+                        @endif
                     </div>
                 </div>
 
-                <div class="mt-3 grid grid-cols-4 gap-3">
-                    @php
-                        $thumbs = [];
-                        if (isset($product['image']) && $product['image']) {
-                            $thumbs[] = ['image' => $product['image'], 'icon' => $product['icon'], 'tint' => 'neutral'];
-                        }
-                        $thumbs[] = ['image' => null, 'icon' => $product['icon'], 'tint' => 'primary'];
-                        $thumbs[] = ['image' => null, 'icon' => $product['icon'], 'tint' => 'secondary'];
-                        $thumbs[] = ['image' => null, 'icon' => $product['icon'], 'tint' => 'info'];
-                    @endphp
-                    @foreach($thumbs as $thumb)
-                        <button type="button" class="group overflow-hidden rounded-lg border border-neutral-200 bg-white transition hover:border-primary-200 hover:shadow-sm" aria-label="View product image {{ $loop->iteration }}">
-                            <x-product-thumb
-                                :icon="$thumb['icon']"
-                                :tint="$thumb['tint']"
-                                :image="$thumb['image']"
-                                class="aspect-[4/3]"
-                                icon-class="size-8 opacity-80 transition-transform duration-300 group-hover:scale-110"
-                            />
-                        </button>
-                    @endforeach
-                </div>
+                @if (count($galleryImages) > 1)
+                    <div class="mt-3 grid grid-cols-4 gap-2.5 sm:grid-cols-5" data-pdp-thumbs>
+                        @foreach ($galleryImages as $index => $img)
+                            <button
+                                type="button"
+                                data-pdp-thumb="{{ $index }}"
+                                @if ($index === 0) data-active="true" @endif
+                                class="group overflow-hidden rounded-lg border border-neutral-200 bg-neutral-50 transition hover:border-neutral-400 data-[active=true]:border-primary-700 data-[active=true]:ring-2 data-[active=true]:ring-primary-700/20"
+                                aria-label="View product image {{ $index + 1 }}"
+                            >
+                                <div class="aspect-[4/3] overflow-hidden bg-white">
+                                    <img src="{{ $img['url'] }}" alt="{{ $img['alt'] }}" class="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105" loading="lazy">
+                                </div>
+                            </button>
+                        @endforeach
+                    </div>
+                @endif
             </div>
+
+            {{-- Lightbox zoom modal --}}
+            @if ($galleryImages !== [])
+                <div data-pdp-lightbox class="fixed inset-0 z-[70] hidden flex-col bg-neutral-950/92 text-white backdrop-blur-xs" role="dialog" aria-modal="true" aria-label="Product image zoom">
+                    <div class="flex items-center justify-between gap-4 border-b border-white/10 px-4 py-3 sm:px-6">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <span data-lb-counter class="shrink-0 rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-semibold tabular-nums">1 / {{ count($galleryImages) }}</span>
+                            <p class="truncate text-sm font-medium text-neutral-200">{{ $product['name'] }}</p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button type="button" data-lb-zoom class="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/15 bg-white/10 px-3 text-xs font-semibold text-white transition hover:bg-white/20" aria-label="Toggle zoom">
+                                <x-icon name="zoom-in" class="size-4" data-lb-zoom-in-icon />
+                                <x-icon name="zoom-out" class="hidden size-4" data-lb-zoom-out-icon />
+                                <span data-lb-zoom-label>Zoom in</span>
+                            </button>
+                            <button type="button" data-lb-close class="inline-flex size-9 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-white transition hover:bg-white/20" aria-label="Close zoom view">
+                                <x-icon name="x" class="size-5" />
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="relative flex flex-1 items-center justify-center overflow-hidden p-4 sm:p-8" data-lb-stage>
+                        @if (count($galleryImages) > 1)
+                            <button type="button" data-lb-prev class="absolute left-3 top-1/2 z-20 inline-flex size-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-neutral-900/70 text-white transition hover:bg-neutral-800 sm:left-5" aria-label="Previous image">
+                                <x-icon name="chevron-left" class="size-5" />
+                            </button>
+                            <button type="button" data-lb-next class="absolute right-3 top-1/2 z-20 inline-flex size-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-neutral-900/70 text-white transition hover:bg-neutral-800 sm:right-5" aria-label="Next image">
+                                <x-icon name="chevron-right" class="size-5" />
+                            </button>
+                        @endif
+
+                        <img
+                            src="{{ $galleryImages[0]['url'] }}"
+                            alt="{{ $galleryImages[0]['alt'] }}"
+                            data-lb-img
+                            class="max-h-full max-w-full cursor-zoom-in select-none rounded-lg object-contain transition-transform duration-200 ease-out"
+                        >
+                    </div>
+
+                    @if (count($galleryImages) > 1)
+                        <div class="border-t border-white/10 px-4 py-3">
+                            <div class="mx-auto flex max-w-xl items-center justify-center gap-2 overflow-x-auto" data-lb-thumbs>
+                                @foreach ($galleryImages as $index => $img)
+                                    <button
+                                        type="button"
+                                        data-lb-thumb="{{ $index }}"
+                                        @if ($index === 0) data-active="true" @endif
+                                        class="h-12 w-16 shrink-0 overflow-hidden rounded-md border-2 border-transparent opacity-60 transition hover:opacity-100 data-[active=true]:border-primary-500 data-[active=true]:opacity-100"
+                                        aria-label="Select image {{ $index + 1 }}"
+                                    >
+                                        <img src="{{ $img['url'] }}" alt="{{ $img['alt'] }}" class="h-full w-full object-cover">
+                                    </button>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endif
+                </div>
+            @endif
 
             {{-- Buy box --}}
             <div class="lg:col-start-2 lg:row-start-1 lg:row-span-2">
@@ -127,23 +234,20 @@
                         </div>
 
                         {{-- Colours --}}
-                        @php
-                            $swatches = ['bg-primary-200', 'bg-secondary-500', 'bg-neutral-300', 'bg-info-100'];
-                        @endphp
                         <div class="mt-6">
                             <div class="flex items-center justify-between">
                                 <p class="text-sm font-semibold text-neutral-900">Colour: <span data-color-label class="font-medium text-neutral-600">{{ $product['defaultColor'] ?? $product['colors'][0] }}</span></p>
                             </div>
                             <div class="mt-2.5 flex flex-wrap gap-2">
-                                @foreach ($product['colors'] as $index => $color)
+                                @foreach ($product['colorSwatches'] as $swatch)
                                     <button
                                         type="button"
-                                        data-color-option="{{ $color }}"
-                                        @if (($product['defaultColor'] ?? $product['colors'][0]) === $color) data-selected="true" @endif
+                                        data-color-option="{{ $swatch['name'] }}"
+                                        @if (($product['defaultColor'] ?? $product['colors'][0]) === $swatch['name']) data-selected="true" @endif
                                         class="inline-flex h-10 items-center gap-2 rounded-md border border-neutral-300 px-3.5 text-sm font-medium text-neutral-700 transition hover:border-neutral-400 data-[selected=true]:border-primary-600 data-[selected=true]:bg-primary-50 data-[selected=true]:text-primary-800"
                                     >
-                                        <span class="size-3.5 rounded-full border border-neutral-300 {{ $swatches[$index % count($swatches)] }}"></span>
-                                        {{ $color }}
+                                        <span class="size-3.5 shrink-0 rounded-full border border-neutral-300 shadow-2xs" style="background-color: {{ $swatch['hex'] }}"></span>
+                                        {{ $swatch['name'] }}
                                     </button>
                                 @endforeach
                             </div>

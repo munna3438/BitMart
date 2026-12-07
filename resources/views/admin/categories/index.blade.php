@@ -23,8 +23,19 @@
                     @forelse ($categories as $category)
                         <tr class="transition hover:bg-neutral-50">
                             <td class="px-4 py-3">
-                                <a href="{{ route('admin.categories.edit', $category) }}" class="font-semibold text-neutral-900 hover:text-primary-700">{{ $category->name }}</a>
-                                <p class="text-xs text-neutral-500">{{ $category->slug }}</p>
+                                <div class="flex items-center gap-3">
+                                    <span class="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-500">
+                                        @if ($category->image)
+                                            <img src="{{ asset($category->image) }}" alt="{{ $category->name }}" class="h-full w-full object-cover">
+                                        @else
+                                            <x-icon :name="$category->icon ?? 'grid'" class="size-4.5" />
+                                        @endif
+                                    </span>
+                                    <div class="min-w-0">
+                                        <a href="{{ route('admin.categories.edit', $category) }}" class="font-semibold text-neutral-900 hover:text-primary-700">{{ $category->name }}</a>
+                                        <p class="text-xs text-neutral-500">{{ $category->slug }}</p>
+                                    </div>
+                                </div>
                             </td>
                             <td class="px-4 py-3 text-neutral-600">{{ $category->parent?->name ?? '—' }}</td>
                             <td class="px-4 py-3 tabular-nums text-neutral-600">{{ $category->products_count }}</td>

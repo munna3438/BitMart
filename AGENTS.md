@@ -135,16 +135,16 @@ describing stale behavior.
 | Area | Path |
 |---|---|
 | Routes | `routes/web.php`, `routes/admin.php` |
-| Controllers | `app/Http/Controllers/{Home,Product,Category,Cart,CartItem,CartCoupon,Checkout,Order,Payment,Sslcommerz,ProductReview,Wishlist,Ai}Controller.php`; `app/Http/Controllers/Auth/*`; `app/Http/Controllers/Account/*`; `app/Http/Controllers/Admin/{Dashboard,Order,Customer,Product,ProductVariant,Category,Brand,Coupon,Review,Analytics,Report}Controller.php`; shared `Concerns/AuthorizesOrders.php` |
+| Controllers | `app/Http/Controllers/{Home,Product,Category,Cart,CartItem,CartCoupon,Checkout,Order,Payment,Sslcommerz,ProductReview,Wishlist,Ai}Controller.php`; `app/Http/Controllers/Auth/*`; `app/Http/Controllers/Account/*`; `app/Http/Controllers/Admin/{Dashboard,Order,Customer,Product,ProductImage,ProductVariant,Category,Brand,Coupon,Review,Analytics,Report}Controller.php`; shared `Concerns/AuthorizesOrders.php` |
 | Models | `app/Models/{User,Branch,Category,Brand,Product,ProductVariant,ProductImage,Coupon,Cart,CartItem,CouponRedemption,Address,Order,OrderItem,OrderAddress,OrderStatusHistory,Payment,StockMovement,Review,Wishlist}.php` |
 | Enums | `app/Enums/{OrderStatus,PaymentStatus,PaymentMethod,DeliveryMethod,StockMovementType,CouponType,ReviewStatus}.php` |
-| Services | `app/Services/Catalog/ProductBrowser.php`; `app/Services/Cart/{CartService,CouponService}.php`; `app/Services/Orders/{OrderService,OrderLifecycleService,OrderNumberGenerator}.php`; `app/Services/Inventory/InventoryService.php`; `app/Services/Payments/{PaymentService,SslcommerzGateway}.php`; `app/Services/Reviews/ReviewService.php`; `app/Services/Wishlist/WishlistService.php`; `app/Services/Notifications/{OrderNotifier,Sms/LogSmsGateway,Sms/HttpSmsGateway}.php`; `app/Services/Ai/{AiShoppingService,ConversationStore,RulesBasedResponder,IntentParser,Gemini/GeminiSalesAgent,Providers/NullProvider,Providers/GeminiProvider,Tools/CatalogSearchTool,Tools/SalesAgentTools}.php`; `app/Services/Reports/{DashboardMetricsService,BusinessReportService}.php` |
+| Services | `app/Services/Catalog/{ProductBrowser,CatalogImageService}.php`; `app/Services/Cart/{CartService,CouponService}.php`; `app/Services/Orders/{OrderService,OrderLifecycleService,OrderNumberGenerator}.php`; `app/Services/Inventory/InventoryService.php`; `app/Services/Payments/{PaymentService,SslcommerzGateway}.php`; `app/Services/Reviews/ReviewService.php`; `app/Services/Wishlist/WishlistService.php`; `app/Services/Notifications/{OrderNotifier,Sms/LogSmsGateway,Sms/HttpSmsGateway}.php`; `app/Services/Ai/{AiShoppingService,ConversationStore,RulesBasedResponder,IntentParser,Gemini/GeminiSalesAgent,Providers/NullProvider,Providers/GeminiProvider,Tools/CatalogSearchTool,Tools/SalesAgentTools}.php`; `app/Services/Reports/{DashboardMetricsService,BusinessReportService}.php` |
 | Contracts | `app/Contracts/Sms/SmsGateway.php`; `app/Contracts/Ai/AiProvider.php` |
 | Notifications | `app/Notifications/{OrderPlacedNotification,OrderStatusUpdatedNotification,NewOrderPlacedNotification}.php`; channel `app/Notifications/Channels/SmsChannel.php`; contract `app/Contracts/Sms/SmsGateway.php`; `app/Support/Sms/SmsMessage.php` |
 | Requests | `app/Http/Requests/{Catalog,Cart,Checkout,Auth,Account,Review,Admin,Ai}/*.php` |
 | Policies | `app/Policies/{AddressPolicy,OrderPolicy}.php` |
 | Middleware | `app/Http/Middleware/{ShareLayoutData,EnsureUserIsAdmin,SetSecurityHeaders}.php` |
-| Support | `app/Support/{Catalog,ProductPresenter,OrderPresenter,Money}.php`; `app/Support/Ai/AiReply.php` |
+| Support | `app/Support/{Catalog,ColorPalette,ProductPresenter,OrderPresenter,Money}.php`; `app/Support/Ai/AiReply.php` |
 | Config | `config/bitmart.php` (`delivery`, `districts`, `order_prefix`, `payments.sslcommerz`, `notifications`, `ai`) |
 | Migrations | `database/migrations/*_create_{categories,brands,products,product_variants,product_images,coupons,carts,cart_items,coupon_redemptions,addresses,orders,order_addresses,order_items,order_status_histories,payments,stock_movements,reviews,wishlists}_table.php`; `*_add_phone_to_users_table.php`; `*_add_is_admin_to_users_table.php` |
 | Seeders | `database/seeders/{DatabaseSeeder,BranchSeeder,CategorySeeder,BrandSeeder,ProductSeeder,CouponSeeder,AdminUserSeeder}.php` |
@@ -210,7 +210,7 @@ describing stale behavior.
   `icon`, `tint`, `delivery_days`, `delivery_note`, `cod_available`, `specs`,
   `highlights`, `rating_avg`, `rating_count`, `is_featured`, `is_active`,
   `published_at`, soft deletes.
-- `product_variants`: `product_id`, `sku`, `size`, `color`, `price_override`,
+- `product_variants`: `product_id`, `sku`, `size`, `color`, `color_hex`, `price_override`,
   `stock`, `is_active`; unique `(product_id, size, color)`.
 - `product_images`: `product_id`, `path`, `alt`, `sort_order`, `is_primary`.
 - `coupons`: `code`, `type`, `value`, `minimum_subtotal`, `maximum_discount`,
@@ -427,6 +427,12 @@ ddev artisan route:list
 ```
 
 ## Change Log
+
+- **2026-12-07** — Product & category image uploads, PDP gallery/zoom, and exact variant colour swatches:
+  - Added `CatalogImageService` (`app/Services/Catalog/CatalogImageService.php`) and `Admin\ProductImageController` (`routes/admin.php`) for uploading primary + sub-images (`images[]`), switching primary image, deleting images with automatic primary promotion, and uploading/removing category images on the `public` storage disk (`storage:link` connected).
+  - Updated `admin/products/form.blade.php`, `admin/products/index.blade.php`, `admin/categories/form.blade.php`, and `admin/categories/index.blade.php` with live previews, queued sub-image removal, and category thumbnails; updated `ShareLayoutData`, `home.blade.php`, `categories/index.blade.php`, and `partials/header.blade.php` to display uploaded category images.
+  - Added `color_hex` column to `product_variants` (`2026_12_07_055440_add_color_hex_to_product_variants_table.php`), `App\Support\ColorPalette`, and admin `<input type="color">` + quick-pick presets in `admin/products/form.blade.php`; updated `ProductPresenter::detail()` and `product.blade.php` so colour circles render exact colour swatches instead of index-based fallbacks.
+  - Upgraded `product.blade.php` and `resources/js/app.js` (`bindProductGallery`) with real multi-image gallery switching, desktop hover zoom, and a clean lightbox zoom modal with 2x zoom/pan and keyboard/arrow navigation.
 
 - **2026-12-04** — Fixed manual checkout, online payment, and AI chat order issues:
   - Caught mail/SMS transport exceptions inside `OrderNotifier` (`orderPlaced` and `statusChanged`) so manual checkout (`OrderService::place`) and SSLCommerz confirmation (`OrderLifecycleService::confirm`) never crash with 500 errors when SMTP (`127.0.0.1:1025`) is unavailable; explicitly set `payment_status` to `PaymentStatus::Pending` on `OrderService::place`.

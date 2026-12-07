@@ -25,8 +25,12 @@
                 <div class="invisible absolute left-0 top-full z-50 w-72 origin-top scale-95 rounded-xl border bg-white p-2 opacity-0 shadow-lg transition-all duration-150 group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:scale-100 group-hover:opacity-100">
                     @foreach ($layoutCategories as $category)
                         <a href="{{ route('categories.show', $category) }}" class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-neutral-700 transition hover:bg-primary-50 hover:text-primary-800">
-                            <span class="flex size-8 items-center justify-center rounded-md bg-neutral-100 text-neutral-500">
-                                <x-icon :name="$category->icon ?? 'grid'" class="size-4" />
+                            <span class="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-md bg-neutral-100 text-neutral-500">
+                                @if ($category->image)
+                                    <img src="{{ asset($category->image) }}" alt="" class="h-full w-full object-cover" loading="lazy">
+                                @else
+                                    <x-icon :name="$category->icon ?? 'grid'" class="size-4" />
+                                @endif
                             </span>
                             {{ $category->name }}
                         </a>
@@ -153,7 +157,7 @@
         </div>
 
         {{-- Secondary nav (desktop) --}}
-        <nav class="hidden gap-6 pb-3 lg:flex" aria-label="Category shortcuts">
+        {{-- <nav class="hidden gap-6 pb-3 lg:flex" aria-label="Category shortcuts">
             @foreach ($layoutCategories as $category)
                 <a href="{{ route('categories.show', $category) }}" class="group inline-flex items-center gap-1.5 text-[13px] font-medium text-neutral-600 transition hover:text-primary-700">
                     <x-icon :name="$category->icon ?? 'grid'" class="size-4 text-neutral-400 transition group-hover:text-primary-600" />
@@ -164,7 +168,7 @@
                 <x-icon name="tag" class="size-4 text-neutral-400 transition group-hover:text-primary-600" />
                 All products
             </a>
-        </nav>
+        </nav> --}}
     </div>
 
     {{-- Mobile full search overlay --}}
@@ -223,7 +227,13 @@
             <nav class="space-y-0.5 overflow-y-auto px-2 py-2">
                 @foreach ($layoutCategories as $category)
                     <a href="{{ route('categories.show', $category) }}" class="flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium text-neutral-700 transition hover:bg-primary-50">
-                        <span class="flex size-9 items-center justify-center rounded-md bg-neutral-100 text-neutral-500"><x-icon :name="$category->icon ?? 'grid'" class="size-4.5" /></span>
+                        <span class="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-md bg-neutral-100 text-neutral-500">
+                            @if ($category->image)
+                                <img src="{{ asset($category->image) }}" alt="" class="h-full w-full object-cover" loading="lazy">
+                            @else
+                                <x-icon :name="$category->icon ?? 'grid'" class="size-4.5" />
+                            @endif
+                        </span>
                         {{ $category->name }}
                         <x-icon name="chevron-right" class="ml-auto size-4 text-neutral-400" />
                     </a>

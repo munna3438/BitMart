@@ -15,8 +15,12 @@
         <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             @foreach ($categories as $category)
                 <a href="{{ route('categories.show', $category) }}" class="group flex flex-col rounded-xl border border-neutral-200 bg-white p-5 transition hover:-translate-y-0.5 hover:border-primary-200 hover:shadow-md">
-                    <span class="mb-4 flex size-12 items-center justify-center rounded-lg bg-primary-50 text-primary-700 transition group-hover:bg-primary-100">
-                        <x-icon :name="$category->icon ?? 'grid'" class="size-6" />
+                    <span class="mb-4 flex size-14 items-center justify-center overflow-hidden rounded-xl {{ $category->image ? 'border border-neutral-200 bg-neutral-50' : 'bg-primary-50 text-primary-700 transition group-hover:bg-primary-100' }}">
+                        @if ($category->image)
+                            <img src="{{ asset($category->image) }}" alt="{{ $category->name }}" class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" loading="lazy">
+                        @else
+                            <x-icon :name="$category->icon ?? 'grid'" class="size-6" />
+                        @endif
                     </span>
                     <span class="text-base font-bold text-neutral-900">{{ $category->name }}</span>
                     <span class="mt-1 text-xs text-neutral-500">{{ $category->products_count }} {{ $category->products_count === 1 ? 'product' : 'products' }}</span>

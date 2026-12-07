@@ -10,9 +10,13 @@ use App\Models\Category;
 use App\Models\Coupon;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\ProductImage;
 use App\Models\ProductVariant;
 use App\Models\Review;
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 beforeEach(function () {
     $this->seed();
@@ -314,4 +318,106 @@ test('an admin can view customers and their orders', function () {
         ->assertOk()
         ->assertSee('Rashed Karim')
         ->assertSee('lifetime spend');
+});
+
+test('an admin can upload primary and sub-images when creating and updating a product', function () {
+    Storage::fake('public');
+    $category = Category::firstOrFail();
+
+    $primary = UploadedFile::fake()->image('main.jpg', 800, 600);
+    $sub1 = UploadedFile::fake()->image('angle-1.png', 800, 600);
+    $sub2 = UploadedFile::fake()->image('angle-2.webp', 800, 600);
+
+    $this->actingAs($this->admin)
+        ->post(route('admin.products.store'), [
+            'name' => 'Gallery Test Jacket',
+            'category_id' => $category->id,
+            'sku' => 'TEST-GAL-1',
+            'price' => 2400,
+            'is_active' => '1',
+            'cod_available' => '1',
+            'primary_image' => $primary,
+            'images' => [$sub1, $sub2],
+        ])
+        ->assertRedirect();
+
+    $product = Product::where('sku', 'TEST-GAL-1')->with('images')->firstOrFail();
+
+    expect($product->images)->toHaveCount(3);
+    $primaryRow = $product->images->firstWhere('is_primary', true);
+    expect($primaryRow)->not->toBeNull();
+    Storage::disk('public')->assertExists(Str::after($primaryRow->path, 'storage/'));
+
+    $subRow = $product->images->firstWhere('is_primary', false);
+    expect($subRow)->not->toBeNull();
+
+    // Switch primary image to a sub-image
+    $this->actingAs($this->admin)
+        ->patch(route('admin.products.images.primary', [$product, $subRow]))
+        ->assertRedirect();
+
+    expect($subRow->refresh()->is_primary)->toBeTrue()
+        ->and($primaryRow->refresh()->is_primary)->toBeFalse();
+
+    // Delete current primary image and ensure another image is promoted
+    $deletedPath = Str::after($subRow->path, 'storage/');
+    $this->actingAs($this->admin)
+        ->delete(route('admin.products.images.destroy', [$product, $subRow]))
+        ->assertRedirect();
+
+    Storage::disk('public')->assertMissing($deletedPath);
+    expect(ProductImage::whereKey($subRow->id)->exists())->toBeFalse()
+        ->and($product->images()->where('is_primary', true)->count())->toBe(1);
+});
+
+test('an admin can save an exact variant colour hex swatch', function () {
+    $product = Product::where('slug', 'mens-casual-shirt')->firstOrFail();
+
+    $this->actingAs($this->admin)
+        ->post(route('admin.products.variants.store', $product), [
+            'size' => 'XXL',
+            'color' => 'Crimson Tide',
+            'color_hex' => '#b91c1c',
+            'sku' => 'TEST-CRIMSON-XXL',
+            'stock' => 5,
+            'is_active' => '1',
+        ])
+        ->assertRedirect();
+
+    $variant = ProductVariant::where('sku', 'TEST-CRIMSON-XXL')->firstOrFail();
+
+    expect($variant->color_hex)->toBe('#B91C1C');
+});
+
+test('an admin can upload and remove a category image', function () {
+    Storage::fake('public');
+
+    $file = UploadedFile::fake()->image('category.jpg', 400, 400);
+
+    $this->actingAs($this->admin)
+        ->post(route('admin.categories.store'), [
+            'name' => 'Winter Wear',
+            'is_active' => '1',
+            'sort_order' => 10,
+            'image_file' => $file,
+        ])
+        ->assertRedirect(route('admin.categories.index'));
+
+    $category = Category::where('name', 'Winter Wear')->firstOrFail();
+    expect($category->image)->toStartWith('storage/categories/');
+    Storage::disk('public')->assertExists(Str::after($category->image, 'storage/'));
+
+    $oldRelative = Str::after($category->image, 'storage/');
+
+    $this->actingAs($this->admin)
+        ->patch(route('admin.categories.update', $category), [
+            'name' => 'Winter Wear',
+            'is_active' => '1',
+            'sort_order' => 10,
+            'remove_image' => '1',
+        ])
+        ->assertRedirect();
+
+    expect($category->refresh()->image)->toBeNull();
+    Storage::disk('public')->assertMissing($oldRelative);
 });

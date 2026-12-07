@@ -22,7 +22,7 @@ class ShareLayoutData
         View::share('layoutCategories', Category::active()
             ->orderBy('sort_order')
             ->orderBy('name')
-            ->get(['id', 'name', 'slug', 'icon']));
+            ->get(['id', 'name', 'slug', 'icon', 'image']));
 
         View::share('layoutBrands', Brand::orderBy('name')
             ->get(['id', 'name', 'slug']));

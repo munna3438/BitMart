@@ -7,6 +7,7 @@ use App\Http\Requests\Admin\ProductRequest;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
+use App\Services\Catalog\CatalogImageService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -14,6 +15,8 @@ use Illuminate\View\View;
 
 class ProductController extends Controller
 {
+    public function __construct(private readonly CatalogImageService $images) {}
+
     public function index(Request $request): View
     {
         $filters = [
@@ -23,7 +26,7 @@ class ProductController extends Controller
         ];
 
         $products = Product::query()
-            ->with(['category:id,name', 'brand:id,name'])
+            ->with(['category:id,name', 'brand:id,name', 'images'])
             ->withSum(['variants as available_stock' => fn ($query) => $query->where('is_active', true)], 'stock')
             ->when($filters['q'] !== '', function ($query) use ($filters): void {
                 $query->where(function ($query) use ($filters): void {
@@ -62,6 +65,12 @@ class ProductController extends Controller
         $data = $this->payload($request->validated(), null);
         $product = Product::create($data);
 
+        $this->images->syncProductImages(
+            $product,
+            $request->file('primary_image'),
+            $request->file('images', []),
+        );
+
         return redirect()
             ->route('admin.products.edit', $product)
             ->with('status', "Product \"{$product->name}\" created. Add variants and stock next.");
@@ -69,7 +78,7 @@ class ProductController extends Controller
 
     public function edit(Product $product): View
     {
-        $product->load('variants');
+        $product->load(['variants', 'images']);
 
         return view('admin.products.form', [
             'product' => $product,
@@ -81,6 +90,12 @@ class ProductController extends Controller
     public function update(ProductRequest $request, Product $product): RedirectResponse
     {
         $product->update($this->payload($request->validated(), $product));
+
+        $this->images->syncProductImages(
+            $product,
+            $request->file('primary_image'),
+            $request->file('images', []),
+        );
 
         return back()->with('status', 'Product updated.');
     }
@@ -100,6 +115,8 @@ class ProductController extends Controller
      */
     private function payload(array $data, ?Product $product): array
     {
+        unset($data['primary_image'], $data['images']);
+
         $data['slug'] = $this->uniqueSlug($data['slug'] ?? $data['name'], $product);
 
         if ($data['is_active'] && empty($data['published_at'])) {

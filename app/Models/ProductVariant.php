@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['product_id', 'sku', 'size', 'color', 'price_override', 'stock', 'is_active'])]
+#[Fillable(['product_id', 'sku', 'size', 'color', 'color_hex', 'price_override', 'stock', 'is_active'])]
 class ProductVariant extends Model
 {
     /** @use HasFactory<ProductVariantFactory> */

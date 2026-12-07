@@ -137,8 +137,12 @@
                 @endphp
                 @foreach ($layoutCategories as $category)
                     <a href="{{ route('categories.show', $category) }}" class="group flex flex-col items-center gap-3 rounded-xl border border-neutral-200 bg-white p-4 text-center transition hover:-translate-y-0.5 hover:border-primary-300 hover:shadow-sm">
-                        <span class="flex size-14 items-center justify-center rounded-full transition group-hover:scale-105 {{ $catTints[$loop->index % count($catTints)] }}">
-                            <x-icon :name="$category->icon ?? 'grid'" class="size-7" />
+                        <span class="flex size-14 items-center justify-center overflow-hidden rounded-full transition group-hover:scale-105 {{ $category->image ? 'bg-neutral-50 border border-neutral-200' : $catTints[$loop->index % count($catTints)] }}">
+                            @if ($category->image)
+                                <img src="{{ asset($category->image) }}" alt="{{ $category->name }}" class="h-full w-full object-cover" loading="lazy">
+                            @else
+                                <x-icon :name="$category->icon ?? 'grid'" class="size-7" />
+                            @endif
                         </span>
                         <span class="text-sm font-semibold leading-tight text-neutral-800 group-hover:text-primary-700">{{ $category->name }}</span>
                     </a>

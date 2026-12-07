@@ -917,8 +917,191 @@ const bindStepper = ({ minus, plus, input, min = 1, max = 10, onChange }) => {
     field.addEventListener('blur', sync);
 };
 
+/* ---------- Product gallery & zoom ---------- */
+const bindProductGallery = () => {
+    const root = $('[data-pdp-gallery]');
+    if (!root) return;
+
+    let images = [];
+    try {
+        images = JSON.parse(root.dataset.galleryImages || '[]');
+    } catch {
+        images = [];
+    }
+    if (!images.length) return;
+
+    const stage = $('[data-pdp-stage]', root);
+    const mainImg = $('[data-pdp-main-img]', root);
+    const counter = $('[data-pdp-counter]', root);
+    const thumbs = $$('[data-pdp-thumb]', root);
+    const prevBtn = $('[data-pdp-prev]', root);
+    const nextBtn = $('[data-pdp-next]', root);
+    const zoomBtn = $('[data-pdp-zoom-btn]', root);
+
+    const lightbox = $('[data-pdp-lightbox]');
+    const lbStage = $('[data-lb-stage]', lightbox || document);
+    const lbImg = $('[data-lb-img]', lightbox || document);
+    const lbCounter = $('[data-lb-counter]', lightbox || document);
+    const lbThumbs = $$('[data-lb-thumb]', lightbox || document);
+    const lbZoomBtn = $('[data-lb-zoom]', lightbox || document);
+    const lbZoomLabel = $('[data-lb-zoom-label]', lightbox || document);
+    const lbZoomInIcon = $('[data-lb-zoom-in-icon]', lightbox || document);
+    const lbZoomOutIcon = $('[data-lb-zoom-out-icon]', lightbox || document);
+
+    let activeIndex = 0;
+    let lbZoomed = false;
+
+    const setLightboxZoom = (zoomed) => {
+        lbZoomed = zoomed;
+        if (!lbImg) return;
+        lbImg.style.transform = zoomed ? 'scale(2)' : 'scale(1)';
+        if (!zoomed) lbImg.style.transformOrigin = 'center center';
+        lbImg.classList.toggle('cursor-zoom-out', zoomed);
+        lbImg.classList.toggle('cursor-zoom-in', !zoomed);
+        if (lbZoomLabel) lbZoomLabel.textContent = zoomed ? 'Zoom out' : 'Zoom in';
+        lbZoomInIcon?.classList.toggle('hidden', zoomed);
+        lbZoomOutIcon?.classList.toggle('hidden', !zoomed);
+    };
+
+    const showImage = (index) => {
+        activeIndex = (index + images.length) % images.length;
+        const item = images[activeIndex];
+
+        if (mainImg && item) {
+            mainImg.src = item.url;
+            mainImg.alt = item.alt || '';
+        }
+        if (lbImg && item) {
+            lbImg.src = item.url;
+            lbImg.alt = item.alt || '';
+        }
+        if (counter) counter.textContent = `${activeIndex + 1} / ${images.length}`;
+        if (lbCounter) lbCounter.textContent = `${activeIndex + 1} / ${images.length}`;
+
+        thumbs.forEach((btn, idx) => {
+            if (idx === activeIndex) {
+                btn.setAttribute('data-active', 'true');
+            } else {
+                btn.removeAttribute('data-active');
+            }
+        });
+        lbThumbs.forEach((btn, idx) => {
+            if (idx === activeIndex) {
+                btn.setAttribute('data-active', 'true');
+            } else {
+                btn.removeAttribute('data-active');
+            }
+        });
+
+        setLightboxZoom(false);
+    };
+
+    thumbs.forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const idx = parseInt(btn.dataset.pdpThumb || '0', 10);
+            showImage(idx);
+        });
+    });
+
+    prevBtn?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        showImage(activeIndex - 1);
+    });
+    nextBtn?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        showImage(activeIndex + 1);
+    });
+
+    // Subtle desktop hover-to-zoom on main stage
+    const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
+    if (stage && mainImg) {
+        stage.addEventListener('mousemove', (e) => {
+            if (!finePointer.matches) return;
+            if (e.target.closest('button')) {
+                mainImg.style.transform = 'scale(1)';
+                return;
+            }
+            const rect = stage.getBoundingClientRect();
+            const x = ((e.clientX - rect.left) / rect.width) * 100;
+            const y = ((e.clientY - rect.top) / rect.height) * 100;
+            mainImg.style.transformOrigin = `${x.toFixed(1)}% ${y.toFixed(1)}%`;
+            mainImg.style.transform = 'scale(1.75)';
+        });
+
+        stage.addEventListener('mouseleave', () => {
+            mainImg.style.transform = 'scale(1)';
+            mainImg.style.transformOrigin = 'center center';
+        });
+    }
+
+    // Lightbox modal
+    const openLightbox = () => {
+        if (!lightbox) return;
+        setLightboxZoom(false);
+        lightbox.classList.remove('hidden');
+        lightbox.classList.add('flex');
+        document.body.classList.add('overflow-hidden');
+    };
+
+    const closeLightbox = () => {
+        if (!lightbox) return;
+        setLightboxZoom(false);
+        lightbox.classList.add('hidden');
+        lightbox.classList.remove('flex');
+        document.body.classList.remove('overflow-hidden');
+    };
+
+    mainImg?.addEventListener('click', openLightbox);
+    zoomBtn?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openLightbox();
+    });
+
+    $('[data-lb-close]', lightbox || document)?.addEventListener('click', closeLightbox);
+    $('[data-lb-prev]', lightbox || document)?.addEventListener('click', () => showImage(activeIndex - 1));
+    $('[data-lb-next]', lightbox || document)?.addEventListener('click', () => showImage(activeIndex + 1));
+
+    lbThumbs.forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const idx = parseInt(btn.dataset.lbThumb || '0', 10);
+            showImage(idx);
+        });
+    });
+
+    lbZoomBtn?.addEventListener('click', () => setLightboxZoom(!lbZoomed));
+    lbImg?.addEventListener('click', (e) => {
+        if (!lbZoomed) {
+            const rect = lbImg.getBoundingClientRect();
+            const x = ((e.clientX - rect.left) / rect.width) * 100;
+            const y = ((e.clientY - rect.top) / rect.height) * 100;
+            lbImg.style.transformOrigin = `${x.toFixed(1)}% ${y.toFixed(1)}%`;
+        }
+        setLightboxZoom(!lbZoomed);
+    });
+
+    lbStage?.addEventListener('mousemove', (e) => {
+        if (!lbZoomed || !lbImg) return;
+        const rect = lbStage.getBoundingClientRect();
+        const x = ((e.clientX - rect.left) / rect.width) * 100;
+        const y = ((e.clientY - rect.top) / rect.height) * 100;
+        lbImg.style.transformOrigin = `${x.toFixed(1)}% ${y.toFixed(1)}%`;
+    });
+
+    lbStage?.addEventListener('click', (e) => {
+        if (e.target === lbStage) closeLightbox();
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (!lightbox || lightbox.classList.contains('hidden')) return;
+        if (e.key === 'Escape') closeLightbox();
+        if (e.key === 'ArrowLeft' && images.length > 1) showImage(activeIndex - 1);
+        if (e.key === 'ArrowRight' && images.length > 1) showImage(activeIndex + 1);
+    });
+};
+
 /* ---------- Product page ---------- */
 const bindProductPage = () => {
+    bindProductGallery();
     bindOptionGroup('[data-color-option]', '[data-color-label]', 'colorOption');
     bindOptionGroup('[data-size-option]', '[data-size-label]', 'sizeOption');
 

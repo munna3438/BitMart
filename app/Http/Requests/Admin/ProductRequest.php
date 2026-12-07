@@ -41,6 +41,9 @@ class ProductRequest extends FormRequest
             'is_featured' => ['nullable', 'boolean'],
             'is_active' => ['nullable', 'boolean'],
             'published_at' => ['nullable', 'date'],
+            'primary_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp,avif', 'max:5120'],
+            'images' => ['nullable', 'array', 'max:10'],
+            'images.*' => ['image', 'mimes:jpg,jpeg,png,webp,avif', 'max:5120'],
         ];
     }
 

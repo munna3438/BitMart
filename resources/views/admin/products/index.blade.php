@@ -50,8 +50,13 @@
                         @foreach ($products as $product)
                             <tr class="transition hover:bg-neutral-50">
                                 <td class="px-4 py-3">
-                                    <a href="{{ route('admin.products.edit', $product) }}" class="font-semibold text-neutral-900 hover:text-primary-700">{{ $product->name }}</a>
-                                    <p class="text-xs text-neutral-500">{{ $product->sku }}@if ($product->brand) · {{ $product->brand->name }}@endif</p>
+                                    <div class="flex items-center gap-3">
+                                        <x-product-thumb :icon="$product->icon ?? 'bag'" :image="$product->image" :tint="$product->tint ?? 'primary'" class="size-11 rounded-lg border border-neutral-200" icon-class="size-5" />
+                                        <div class="min-w-0">
+                                            <a href="{{ route('admin.products.edit', $product) }}" class="font-semibold text-neutral-900 hover:text-primary-700">{{ $product->name }}</a>
+                                            <p class="text-xs text-neutral-500">{{ $product->sku }}@if ($product->brand) · {{ $product->brand->name }}@endif</p>
+                                        </div>
+                                    </div>
                                 </td>
                                 <td class="px-4 py-3 text-neutral-600">{{ $product->category?->name ?? '—' }}</td>
                                 <td class="px-4 py-3 font-semibold tabular-nums text-neutral-900">{{ \App\Support\Money::format($product->price) }}</td>

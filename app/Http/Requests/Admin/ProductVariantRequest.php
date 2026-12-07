@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Admin;
 
 use App\Models\ProductVariant;
+use App\Support\ColorPalette;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -25,6 +26,7 @@ class ProductVariantRequest extends FormRequest
         return [
             'size' => ['required', 'string', 'max:50'],
             'color' => ['required', 'string', 'max:50'],
+            'color_hex' => ['nullable', 'string', 'regex:/^#[0-9A-Fa-f]{6}$/'],
             'sku' => ['required', 'string', 'max:100', Rule::unique('product_variants', 'sku')->ignore($variant)],
             'price_override' => ['nullable', 'integer', 'min:0', 'max:1000000'],
             'stock' => ['required', 'integer', 'min:0', 'max:1000000'],
@@ -40,9 +42,14 @@ class ProductVariantRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        $color = trim((string) $this->input('color'));
+        $hex = ColorPalette::normalizeHex($this->input('color_hex'))
+            ?? ColorPalette::guessHex($color);
+
         $this->merge([
             'size' => trim((string) $this->input('size')),
-            'color' => trim((string) $this->input('color')),
+            'color' => $color,
+            'color_hex' => $hex,
             'is_active' => $this->boolean('is_active'),
         ]);
     }

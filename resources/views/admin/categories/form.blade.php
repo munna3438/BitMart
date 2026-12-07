@@ -8,7 +8,7 @@
         </a>
     </x-slot:actions>
 
-    <form method="POST" action="{{ $isEdit ? route('admin.categories.update', $category) : route('admin.categories.store') }}" class="space-y-5">
+    <form method="POST" action="{{ $isEdit ? route('admin.categories.update', $category) : route('admin.categories.store') }}" enctype="multipart/form-data" class="space-y-5">
         @csrf
         @if ($isEdit)
             @method('PATCH')
@@ -27,9 +27,43 @@
                         @endforeach
                     </select>
                 </div>
-                <x-form-field label="Icon name" name="icon" :value="$category->icon" hint="Lucide icon, e.g. shirt." />
+                <x-form-field label="Icon name" name="icon" :value="$category->icon" hint="Fallback Lucide icon, e.g. shirt." />
                 <x-form-field label="Sort order" name="sort_order" type="number" :value="$category->sort_order" inputmode="numeric" />
-                <x-form-field label="Image path" name="image" :value="$category->image" hint="Optional path for category imagery." />
+
+                <div class="sm:col-span-2">
+                    <label for="category_image_file" class="block text-sm font-semibold text-neutral-900">Category image</label>
+                    <div class="mt-2 flex flex-wrap items-center gap-4 rounded-lg border border-neutral-200 bg-neutral-50/70 p-4">
+                        <div class="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-neutral-200 bg-white text-neutral-400">
+                            @if ($category->image)
+                                <img src="{{ asset($category->image) }}" alt="{{ $category->name }}" class="h-full w-full object-cover" data-cat-preview-img>
+                                <x-icon :name="$category->icon ?? 'grid'" class="hidden size-7" data-cat-preview-icon />
+                            @else
+                                <img src="" alt="" class="hidden h-full w-full object-cover" data-cat-preview-img>
+                                <x-icon :name="$category->icon ?? 'grid'" class="size-7" data-cat-preview-icon />
+                            @endif
+                        </div>
+                        <div class="min-w-0 flex-1 space-y-2">
+                            <input
+                                id="category_image_file"
+                                name="image_file"
+                                type="file"
+                                accept="image/jpeg,image/png,image/webp,image/avif"
+                                data-cat-image-input
+                                class="block w-full text-xs text-neutral-600 file:mr-3 file:cursor-pointer file:rounded-md file:border file:border-neutral-300 file:bg-white file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-neutral-700 hover:file:bg-neutral-50"
+                            >
+                            <p class="text-xs text-neutral-500">Shown on the homepage category strip and categories page. JPG, PNG, WebP up to 4 MB.</p>
+                            @if ($category->image)
+                                <label class="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-error-700">
+                                    <input type="checkbox" name="remove_image" value="1" class="size-3.5 rounded border-neutral-300 accent-error-700">
+                                    Remove current image
+                                </label>
+                            @endif
+                            @error('image_file')
+                                <p class="text-xs font-medium text-error-700">{{ $message }}</p>
+                            @enderror
+                        </div>
+                    </div>
+                </div>
             </div>
 
             <label class="mt-4 flex cursor-pointer items-center gap-2 text-sm text-neutral-700">
@@ -42,5 +76,21 @@
             {{ $isEdit ? 'Save category' : 'Create category' }}
         </button>
     </form>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const input = document.querySelector('[data-cat-image-input]');
+            const img = document.querySelector('[data-cat-preview-img]');
+            const icon = document.querySelector('[data-cat-preview-icon]');
+
+            input?.addEventListener('change', () => {
+                const file = input.files?.[0];
+                if (!file || !img) return;
+                img.src = URL.createObjectURL(file);
+                img.classList.remove('hidden');
+                icon?.classList.add('hidden');
+            });
+        });
+    </script>
 
 </x-layouts.admin>
